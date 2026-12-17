@@ -1,0 +1,9 @@
+# Progress
+
+P1-L1 · Phase 1 · High priority · Audit the original GitHub application.
+
+Static review documented. Practice and understanding pending. Concepts covered include entry points, reruns and database boundaries. Files added are the nine Markdown documents listed by git show --name-only docs/phase1-audit. Baseline ebdaa6a. Audit commit reference is the local docs/phase1-audit branch tip at lesson completion.
+
+Syntax and history checks recorded in TEST_REPORT.md. Historical account exposure needs triage. Runtime and persistence unverified. No app edits. Wait for learner feedback before local deployment.
+
+APP-01 · Phases 5–7 · High priority · Local migration on feature/react-fastapi from ebdaa6a. Implemented frontend/, backend/ and .gitignore updates. Learned API boundaries and SQLite authorizers. Build and integration test passed. Local use only. External database adapters and production controls pending. Commit via git log -1 -- backend/api.py.
