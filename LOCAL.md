@@ -32,3 +32,5 @@ Use Add CSV folder in Chrome or Edge to include nested CSV files. Check names be
 APP-05 · Browser batches up to 2 GB, one request per CSV. Server enforces 500 MB per file, 1,000 columns, 4 MB CSV line setting. Set STUDIO_MAX_TABLES before launch to override 100. Keep disk space for upload staging, Parquet and SQLite. Back up the entire .local-data directory together. New profiles use up to the first 10,000 rows, 100,000 cells and a width-dependent cap. New KPI queries scan Parquet. Visual cleaning and join checks are limited to 8 MB and 250,000 cells. Use SQL for larger tables. Keep browser open during processing.
 
 Remove deletes one saved dataset. Clear all permanently removes all listed datasets for this account across project briefs. Both reset tab history and queued files. Clear list only cancels pending selections.
+
+Manage datasets lists stored tables and sizes. Select a name for analytics. Renaming updates version links but requires manual SQL edits. Export CSV streams current headers and data. Stored uses the Parquet modification time.

@@ -251,6 +251,8 @@ def query(q: Query, c=Depends(workspace)):
         raise HTTPException(400, "Check table and column names. Only small read-only queries are supported.")
 
 
+from .catalog import register_catalog
+register_catalog(app, workspace, user, schema, revision, parquet)
 from .analytics import install
 install(app, workspace, schema)
 

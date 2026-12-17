@@ -121,3 +121,29 @@ def test_dataset_removal(tmp_path, monkeypatch):
         assert not list(tmp_path.glob("*.datasets/*.pending"))
         assert client.post("/api/auth/login", json={"username":"first","password":"temporary-test"}).is_success
         assert list(workspace()["tables"]) == ["sales"]
+
+
+def test_catalog(tmp_path, monkeypatch):
+    monkeypatch.setattr(api,"data",tmp_path)
+    with TestClient(api.app,headers={"x-studio":"1"}) as client:
+        client.post("/api/auth/register",json={"username":"catalog","password":"local-testing"})
+        content="id,city\n001,Paris\n002,London\n"
+        assert client.post("/api/import/raw",content=content).is_success
+        assert client.post("/api/prepare/raw",json={"field":"city","op":"lower","output":"clean"}).is_success
+        def rename(old,new):
+            token=client.get("/api/workspace").json()["revision"]
+            return client.post("/api/datasets/rename",json={"source":old,"name":new,"revision":token})
+        assert rename("raw","clean").status_code==409
+        assert rename("raw","orders").is_success
+        assert rename("clean","cities").is_success
+        item=next(i for i in client.get("/api/datasets").json()["items"] if i["name"]=="orders")
+        assert item["original"]==len(content) and item["rows"]==2 and item["columns"]==2
+        assert item["parquet"] and item["stored"]
+        assert client.get("/api/profile/orders").json()["total"]==2
+        step=client.get("/api/profile/cities").json()["history"][0]
+        assert step["source"]=="orders" and step["rule"]["output"]=="cities"
+        assert client.get("/api/datasets/orders/csv").text.splitlines()==content.splitlines()
+        assert client.post("/api/query",json={"text":"SELECT id FROM orders LIMIT 1"}).json()["rows"]==[["001"]]
+        client.post("/api/auth/register",json={"username":"other","password":"local-testing"})
+        assert client.get("/api/datasets/orders/csv").status_code==404
+        assert client.get("/api/datasets").json()["items"]==[]

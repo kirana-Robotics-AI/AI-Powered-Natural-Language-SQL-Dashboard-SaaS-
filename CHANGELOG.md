@@ -15,3 +15,5 @@ APP-05 · Stream CSV to disk and convert with DuckDB. Preserve SQLite query comp
 P1-01 · Skip invalid files with individual reasons in folder review. Added reproducible loopback and selection tests.
 
 P1-02 · Added Remove and Clear all to dataset sidebar.
+
+P1-03 · Search, rename, export and inspect workspace datasets.

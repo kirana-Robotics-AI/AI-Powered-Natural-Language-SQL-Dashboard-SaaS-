@@ -47,6 +47,21 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  const [source,select]=useState(Object.keys(space.tables)[0]||'')
  const [summaries,record]=useState<Record<string,string>>({})
  const datasets=Object.keys(space.tables)
+ const [catalog,setCatalog]=useState<{storage:number,items:{name:string,columns:number,rows:number,original:number|null,parquet:number|null,stored:string|null}[]}>()
+ const [filter,search]=useState('')
+ const [editing,rename]=useState(''),[newName,typeName]=useState('')
+ const bytes=(n:number|null)=>n==null?'—':n<1000?n+' B':n<1000000?(n/1000).toFixed(1)+' KB':(n/1000000).toFixed(2)+' MB'
+ function openCatalog(){
+  void run(async()=>{setCatalog(await api('datasets'));search('');rename('')})
+ }
+ function submitRename(){
+  void run(async()=>{
+   await api('datasets/rename',{source:editing,name:newName,revision:space.revision})
+   await refresh()
+   save([]);record({});inspect(newName)
+   rename('');setCatalog(await api('datasets'))
+  })
+ }
  function removeDataset(single?:string){
   const names=single?[single]:datasets
   const action=single?'Remove "'+single+'"?':'Clear all '+names.length+' datasets from this account?'
@@ -130,6 +145,7 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  <label className="upload"><Upload/> Add CSV files<input hidden multiple disabled={busy} type="file" accept=".csv" onChange={e=>{
  selectFiles(Array.from(e.target.files??[]));e.target.value=''
  }}/></label>
+ <button disabled={busy} onClick={openCatalog}><Database/> Manage datasets</button>
  {datasets.length>0&&<div className="datasetHeading"><small>DATASETS ({datasets.length})</small><button disabled={busy} onClick={()=>removeDataset()}>Clear all</button></div>}
  {datasets.map(name=><div key={name} className="datasetItem">
  <button title={name} disabled={busy} onClick={()=>inspect(name)}><Database/> {name}</button>
@@ -138,7 +154,23 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  <small><History/> THIS SESSION</small>
  {history.map(text=><button disabled={busy} key={text} onClick={()=>{analyze(false);change(text)}}>{text}</button>)}
  <button className="logout" disabled={busy} onClick={()=>run(async()=>{await api('logout',{});await refresh()})}><LogOut/> Sign out · {space.name}</button></aside>
- <article><div className="row"><small>WORKSPACE</small><button onClick={()=>analyze(!analysis)}>{analysis?"SQL editor":"Analytics"}</button></div><h1>{analysis?"Analytics":"Explore your data"}</h1>
+ <article><div className="row"><small>WORKSPACE</small><button onClick={()=>{setCatalog(undefined);analyze(!analysis)}}>{analysis?"SQL editor":"Analytics"}</button></div><h1>{analysis?"Analytics":"Explore your data"}</h1>
+ {catalog&&<section className="box">
+ <div className="row"><h3>Manage datasets</h3><button className="plain" onClick={()=>setCatalog(undefined)}>Close</button></div>
+ <p>{catalog.items.length} datasets · {bytes(catalog.storage)} allocated across SQLite and active Parquet files</p>
+ <input type="search" placeholder="Search datasets" aria-label="Search datasets" value={filter} onChange={e=>search(e.target.value)}/>
+ {editing&&<form style={{width:'100%',marginTop:15}} onSubmit={e=>{e.preventDefault();submitRename()}}>
+ <label>Rename {editing}<input autoFocus required pattern="[a-z][a-z0-9_]{0,31}" maxLength={32} value={newName} onChange={e=>typeName(e.target.value)}/></label>
+ <p>Start with a lowercase letter. Use lowercase letters, numbers and underscores. Update any saved SQL manually. Renaming resets this tab’s query history.</p>
+ <button disabled={busy||newName===editing}>Save name</button><button type="button" className="plain" onClick={()=>rename('')}>Cancel</button></form>}
+ <div className="scroll"><table><thead><tr>{['Dataset','Rows','Columns','CSV size','Parquet','Stored','Actions'].map(x=><th key={x}>{x}</th>)}</tr></thead>
+ <tbody>{catalog.items.filter(x=>x.name.includes(filter.trim().toLowerCase())).map(x=><tr key={x.name}>
+ <td><button className="plain" onClick={()=>{setCatalog(undefined);inspect(x.name)}}>{x.name}</button></td>
+ <td>{x.rows.toLocaleString()}</td><td>{x.columns}</td><td>{bytes(x.original)}</td><td>{bytes(x.parquet)}</td><td>{x.stored?new Date(x.stored).toLocaleString():'—'}</td>
+ <td><button disabled={busy} className="plain" onClick={()=>{rename(x.name);typeName(x.name)}}>Rename</button><a href={'/api/datasets/'+x.name+'/csv'} download>Export CSV</a></td>
+ </tr>)}</tbody></table></div>
+ <p>Select a dataset name to preview it. Stored shows the Parquet file timestamp. A dash means unavailable. CSV exports use current table headers and values. Open untrusted files as text to avoid spreadsheet formulas.</p>
+ </section>}
  {batch.length>0&&<section className="box imports">
  <div className="row"><Upload/> CSV import · {batch.length-pending.length} of {batch.length} imported
  <button className="plain" disabled={busy} onClick={()=>queue([])}>{pending.length?'Clear list':'Done'}</button></div>
