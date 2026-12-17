@@ -1,11 +1,12 @@
-import {useEffect,useState} from 'react'
+import {lazy,Suspense,useEffect,useState} from 'react'
+const Explorer=lazy(()=>import('./Explorer'))
 import {ArrowRight, Database, Upload, ChartColumn} from 'lucide-react'
 import './dashboard.css'
 
 type Item={name:string,rows:number,columns:number,stored:string|null}
 type Profile={rows:number,total:number,score:number,duplicates:number,missing:number,completeness:number,uniqueness:number}
 type Props={
- api:(path:string)=>Promise<any>, tables:Record<string,string[]>, initial:string,
+ api:(path:string,body?:object)=>Promise<any>, tables:Record<string,string[]>, initial:string,
  inspect:(name:string)=>void, upload:()=>void, manage:()=>void, history:string[]
 }
 const number=(n:number)=>n.toLocaleString('en-US',{maximumFractionDigits:2})
@@ -62,6 +63,7 @@ export function Dashboard({api,tables,initial,inspect,upload,manage,history}:Pro
   {error&&<p role="alert">{error}</p>}
   <div className="cards">{Object.entries(cards).map(([key,value])=><section key={key}><span>{key}</span><strong>{value}</strong></section>)}</div>
   {sales&&<p>All items · Includes freight · Values in source currency</p>}
+  <Suspense fallback={<p>Loading chart controls…</p>}><Explorer key={name} name={name} fields={columns} api={api}/></Suspense>
   <div className="homeGrid"><section>
    <div className="homeActions"><h3><ChartColumn/> {sales?'Order value':'Dataset size'}</h3>
    {sales?<select aria-label="Group sales by" value={axis} onChange={e=>{warn('');group(e.target.value)}}>

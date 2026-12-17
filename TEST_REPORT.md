@@ -37,3 +37,5 @@ ETL-01 · 13 tests passed. Opt-in benchmark skipped. Verified 21 headers and 112
 P2-01 · Headless Edge passed registration, two CSVs, SQL join 118, rename, reload, five Olist inputs into 21 columns, mobile import layout and logout. No live provider. Native folder dialog and drag gestures untested.
 
 P2-02 · Edge passed empty dashboard, numeric quality checks, dataset switching, Olist sales by state and 390px width. Temporary reference CSV totals 15843553.24, 98666 orders and 160.58 average.
+
+P2-03 · 14 tests passed, opt-in large upload skipped. Edge rendered six filtered charts and passed mobile overflow check. PNG download untested.

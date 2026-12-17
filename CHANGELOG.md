@@ -33,3 +33,5 @@ ETL-01 · Profile CSV before commit, build and validate Olist item table before 
 P2-01 · Dedicated workspace navigation, file drop area and isolated Edge workflow.
 
 P2-02 · Analytics dashboard with dataset quality, recent files, session queries and Olist KPIs.
+
+P2-03 · Added ECharts explorer, six chart types, field controls, exact filters and PNG export.

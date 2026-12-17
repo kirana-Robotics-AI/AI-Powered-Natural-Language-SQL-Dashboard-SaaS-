@@ -62,6 +62,16 @@ try{
  await visible('25')
  await page.getByLabel('Group sales by').selectOption('customer_state')
  await visible('SP')
+ for(const type of ['Bar','Line','Pie','Histogram','Scatter','Heatmap']){
+  await page.getByLabel('Chart type').selectOption(type)
+  await page.getByLabel('X field').selectOption(['Histogram','Scatter'].includes(type)?'price':'month')
+  if(type==='Scatter')await page.getByLabel('Y field').selectOption('total_value')
+  await page.getByLabel('Filter column').selectOption('customer_state')
+  await page.getByLabel('Exact value').fill('SP')
+  await click('Draw chart')
+  await page.locator('.explorer canvas').first().waitFor()
+  await visible('1 matching row · 0 excluded for blanks')
+ }
  await page.setViewportSize({width:390,height:844})
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
  await click('Import data')

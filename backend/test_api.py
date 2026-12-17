@@ -204,3 +204,22 @@ def test_processing_gate(tmp_path, monkeypatch):
                                   ("What is the average customer review score?",4)]:
             sql=client.post("/api/generate",json={"text":question}).raise_for_status().json()
             assert client.post("/api/query",json={"text":sql}).raise_for_status().json()["rows"]==[[expected]]
+
+
+def test_charts(tmp_path,monkeypatch):
+    monkeypatch.setattr(api,"data",tmp_path)
+    with TestClient(api.app,headers={"x-studio":"1"}) as client:
+        client.post("/api/auth/register",json={"username":"charts","password":"testing-local"}).raise_for_status()
+        client.post("/api/import/points",content="city,qty,cost\na,1,2\na,3,5\nb,-1,5\nc,,4").raise_for_status()
+        def chart(kind,**kwargs):
+            body=dict(kind=kind,x="city",y="qty",method="Sum")
+            return client.post("/api/chart/points",json=body|kwargs)
+        assert chart("Bar").json()["rows"]==[["a",4],["b",-1]]
+        assert chart("Line",method="Average",filter_by="city",value="a").json()["rows"]==[["a",2]]
+        assert chart("Pie").status_code==422
+        assert chart("Pie",method="Count").json()["used"]==4
+        assert sum(r[1] for r in chart("Histogram",x="qty").json()["rows"])==3
+        assert chart("Scatter",x="cost").json()["excluded"]==1
+        assert len(chart("Heatmap").json()["rows"])==3
+        assert chart("Bar",filter_by="city",value="a' OR 1=1").status_code==422
+        assert chart("Bar",x="missing").status_code==400
