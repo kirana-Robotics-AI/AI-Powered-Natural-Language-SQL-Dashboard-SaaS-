@@ -33,3 +33,5 @@ SQL-01 · Ten tests passed, opt-in benchmark skipped. Verified MAX 100, AVG 54.5
 SQL-02 · 11 tests passed, benchmark skipped. Four expected Olist aggregates matched read-only execution. Processed schema unavailable. Review rule inferred from expected result.
 
 ETL-01 · 13 tests passed. Opt-in benchmark skipped. Verified 21 headers and 112650 keys against supplied CSV with no mismatches after rounding numeric fields to six decimal places. Temporary reference import returned 98666 orders, 160.58 AOV, 4.0335 item-weighted review. Browser workflow pending.
+
+P2-01 · Headless Edge passed registration, two CSVs, SQL join 118, rename, reload, five Olist inputs into 21 columns, mobile import layout and logout. No live provider. Native folder dialog and drag gestures untested.

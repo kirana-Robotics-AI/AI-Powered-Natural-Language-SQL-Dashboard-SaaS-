@@ -11,5 +11,8 @@
   "scripts": {
     "build": "tsc && vite build"
   },
-  "private": "true"
+  "private": "true",
+  "devDependencies": {
+    "playwright-core": "^1.66.0"
+  }
 }

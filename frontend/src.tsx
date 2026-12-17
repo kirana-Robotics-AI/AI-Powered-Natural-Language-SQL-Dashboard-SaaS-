@@ -43,7 +43,9 @@ function App(){
 
 function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=>Promise<void>,refresh:()=>Promise<void>,busy:boolean}){
  const [sql,edit]=useState(''),[question,ask]=useState(''),[result,show]=useState<Result>(),[chart,plot]=useState(true),[history,save]=useState<string[]>([])
- const [analysis,analyze]=useState(true)
+ const [panel,navigate]=useState(Object.keys(space.tables).length?'Analytics':'Import data')
+ const analysis=panel==='Analytics'
+ function go(page:string){navigate(page);setCatalog(undefined);window.scrollTo(0,0)}
  const master=Object.keys(space.tables).reverse().find(t=>['order_id','order_item_id','total_value','review_score'].every(f=>space.tables[t].includes(f)))
  const needsBuild=space.canBuild&&!master
  const [source,select]=useState(master||Object.keys(space.tables)[0]||'')
@@ -58,7 +60,7 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  const problem=!target?'Enter a name containing letters or digits.':target.length>63?'Shorten the name to 63 characters.':target.startsWith('sqlite_')?'The sqlite_ prefix is reserved.':target===editing?'Choose a different name.':datasets.includes(target)?'That name is already in use.':''
  const bytes=(n:number|null)=>n==null?'—':n<1000?n+' B':n<1000000?(n/1000).toFixed(1)+' KB':(n/1000000).toFixed(2)+' MB'
  function openCatalog(){
-  void run(async()=>{await refresh();setCatalog(await api('datasets'));search('');rename('');notify('')})
+  void run(async()=>{await refresh();navigate('Manage datasets');setCatalog(await api('datasets'));search('');rename('');notify('')})
  }
  function submitRename(){
   void run(async()=>{
@@ -68,7 +70,7 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
    rename('');setCatalog(undefined)
    await refresh()
    save([]);record({});inspect(target)
-   setCatalog(await api('datasets'))
+   navigate('Manage datasets');setCatalog(await api('datasets'))
   })
  }
  function removeDataset(single?:string){
@@ -81,7 +83,7 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
   })
  }
  function inspect(name:string){
-  select(name);analyze(true)
+  select(name);go('Analytics')
   change('SELECT * FROM "'+name+'" LIMIT 50')
  }
  async function summarize(name:string){
@@ -153,6 +155,7 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
     if(!combined && imported.some(x=>sources.includes(x.name)) && sources.every(t=>datasets.includes(t)||imported.some(x=>x.name===t))){
      await processOlist()
     }
+    if(updated.some(x=>x.rows===undefined))go("Import data")
    }
   })
  }
@@ -165,26 +168,37 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  const bars=result?.rows.length && result.columns.length>=2 && result.rows.every(row=>typeof row[1]==='number' && row[1]>=0)
  const max=Math.max(1,...(result?.rows.map(row=>Number(row[1]))||[]))
  return <main className="workspace"><aside><Brand/><small><Database/> SQLITE · LOCAL</small>
- <label className="upload"><Upload/> Add CSV folder<input hidden multiple ref={node=>{node?.setAttribute('webkitdirectory','')}} disabled={busy} type="file" onChange={e=>{
- selectFiles(Array.from(e.target.files??[]));e.target.value=''
- }}/></label>
- <label className="upload"><Upload/> Add CSV files<input hidden multiple disabled={busy} type="file" accept=".csv" onChange={e=>{
- selectFiles(Array.from(e.target.files??[]));e.target.value=''
- }}/></label>
- <button disabled={busy} onClick={openCatalog}><Database/> Manage datasets</button>
+ <nav className="panelNav" aria-label="Workspace">
+ <button aria-current={panel==='Import data'?'page':undefined} disabled={busy} onClick={()=>go('Import data')}><Upload/> Import data {pending.length||''}</button>
+ <button aria-current={catalog?'page':undefined} disabled={busy} onClick={openCatalog}><Database/> Manage datasets</button>
+ <button aria-current={analysis?'page':undefined} disabled={busy||!datasets.length} onClick={()=>go('Analytics')}><ChartColumn/> Analytics</button>
+ <button aria-current={panel==='SQL editor'?'page':undefined} disabled={busy||needsBuild||!datasets.length} onClick={()=>go('SQL editor')}><Terminal/> SQL editor</button>
+ </nav>
  {datasets.length>0&&<div className="datasetHeading"><small>DATASETS ({datasets.length})</small><button disabled={busy} onClick={()=>removeDataset()}>Clear all</button></div>}
  {datasets.map(name=><div key={name} className="datasetItem">
  <button title={name} disabled={busy} onClick={()=>inspect(name)}><Database/> {name}</button>
  <button aria-label={'Remove '+name} disabled={busy} onClick={()=>removeDataset(name)}>Remove</button>
  </div>)}
  <small><History/> THIS SESSION</small>
- {history.map(text=><button disabled={busy} key={text} onClick={()=>{if(!needsBuild){analyze(false);change(text)}}}>{text}</button>)}
+ {history.map(text=><button disabled={busy} key={text} onClick={()=>{if(!needsBuild){go('SQL editor');change(text)}}}>{text}</button>)}
  <button className="logout" disabled={busy} onClick={()=>run(async()=>{await api('logout',{});await refresh()})}><LogOut/> Sign out · {space.name}</button></aside>
- <article><div className="row"><small>WORKSPACE</small><button disabled={busy||needsBuild||!datasets.length} onClick={()=>{setCatalog(undefined);analyze(!analysis)}}>{analysis?"SQL editor":"Analytics"}</button></div><h1>{analysis?"Analytics":"Explore your data"}</h1>
+ <article><div className="trail"><small>WORKSPACE &nbsp; / &nbsp; {panel.toUpperCase()}</small><span>{datasets.length} / {space.capacity} datasets</span></div>
+ <h1>{panel}</h1>
+ {panel==='Import data'&&<section className="dropZone" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!busy)selectFiles(Array.from(e.dataTransfer.files))}}>
+ <Upload/><h2>Drop CSV files here</h2>
+ <p>Choose individual files or a folder with subfolders. Review table names before processing.</p>
+ <div className="uploadActions"> <label className="upload"><Upload/> Add CSV folder<input hidden multiple ref={node=>{node?.setAttribute('webkitdirectory','')}} disabled={busy} type="file" onChange={e=>{
+ selectFiles(Array.from(e.target.files??[]));e.target.value=''
+ }}/></label>
+ <label className="upload"><Upload/> Add CSV files<input hidden multiple disabled={busy} type="file" accept=".csv" onChange={e=>{
+ selectFiles(Array.from(e.target.files??[]));e.target.value=''
+ }}/></label>
+</div>
+ <p>500 MB per file · 2 GB per batch · UTF-8</p></section>}
  {progress&&<p role="status">{progress}</p>}
  {needsBuild&&<section className="box"><h3>Process Olist before querying</h3><p>Validate keys and combine items, orders, customers, products and the first review per order. Your source tables stay available.</p><button disabled={busy} onClick={()=>run(processOlist)}>Process data</button></section>}
  {catalog&&<section className="box">
- <div className="row"><h3>Manage datasets</h3><button className="plain" onClick={()=>setCatalog(undefined)}>Close</button></div>
+ <div className="row"><h3>Manage datasets</h3><button className="plain" onClick={()=>go(datasets.length?"Analytics":"Import data")}>Close</button></div>
  <p>{catalog.items.length} datasets · {bytes(catalog.storage)} allocated across SQLite and active Parquet files</p>
  <input type="search" placeholder="Search datasets" aria-label="Search datasets" value={filter} onChange={e=>search(e.target.value)}/>
  {editing&&<form style={{width:'100%',marginTop:15}} onSubmit={e=>{e.preventDefault();submitRename()}}>
@@ -201,7 +215,7 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  </tr>)}</tbody></table></div>
  <p>Select a dataset name to preview it. Stored shows the Parquet file timestamp. A dash means unavailable. CSV exports use current table headers and values. Open untrusted files as text to avoid spreadsheet formulas.</p>
  </section>}
- {batch.length>0&&<section className="box imports">
+ {panel==="Import data"&&batch.length>0&&<section className="box imports">
  <div className="row"><Upload/> CSV import · {batch.length-pending.length} of {batch.length} imported
  <button className="plain" disabled={busy} onClick={()=>queue([])}>{pending.length?'Clear list':'Done'}</button></div>
  <p>One table per file. Up to 500 MB per CSV. Use Add CSV files to include more.</p>
@@ -209,7 +223,7 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  <span>{item.file.webkitRelativePath||item.file.name} · {Math.ceil(item.file.size/1000)} KB</span>
  <input aria-label={'Table name for '+item.file.name} value={item.name} maxLength={63} disabled={busy||item.rows!==undefined}
  onChange={e=>queue(batch.map(x=>x===item?{...x,name:e.target.value,error:undefined}:x))}/>
- {item.rows!==undefined?<button className="plain" disabled={busy} onClick={()=>{plot(false);const text='SELECT * FROM "'+item.name+'" LIMIT 50';change(text);execute(text)}}>{item.rows} imported · Preview</button>:
+ {item.rows!==undefined?<button className="plain" disabled={busy} onClick={()=>{go('SQL editor');plot(false);const text='SELECT * FROM "'+item.name+'" LIMIT 50';change(text);execute(text)}}>{item.rows} imported · Preview</button>:
  <button className="plain" disabled={busy} onClick={()=>queue(batch.filter(x=>x!==item))}>Remove</button>}
  {(issue(item)||item.error)&&<strong role="alert">{issue(item)||item.error}</strong>}
  </div>)}
@@ -219,8 +233,8 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  {ready.length>capacity&&<p>Only {capacity} table slots available. Remove some files to continue.</p>}
  {pending.length>0&&<button disabled={busy||oversized||ready.length>capacity||!ready.length} onClick={importFiles}>Import &amp; process {ready.length} {ready.length===1?'file':'files'}</button>}
  </section>}
- {analysis&&Object.keys(summaries).length>0&&<section className="box"><h3>Import analysis</h3>{Object.entries(summaries).map(([key,label])=><button key={key} className="plain" onClick={()=>inspect(key)}>{key} · {label}</button>)}</section>}
- {!Object.keys(space.tables).length?<section className="box"><h2>Start with your own data</h2><p>Choose Add CSV folder or Add CSV files. Review the list, then select Import &amp; process. Each CSV becomes a separate dataset. Subfolders are included.</p></section>:analysis?<Analytics key={space.tables[source]?source:Object.keys(space.tables)[0]} {...{api,tables:space.tables,refresh,initialSource:space.tables[source]?source:Object.keys(space.tables)[0]}}/>:<><section className="box"><label>Dataset for counts <select value={source} onChange={e=>{select(e.target.value);change('')}}>{datasets.map(t=><option key={t}>{t}</option>)}</select></label>
+ {panel==="Import data"&&Object.keys(summaries).length>0&&<section className="box"><h3>Import analysis</h3>{Object.entries(summaries).map(([key,label])=><button key={key} className="plain" onClick={()=>inspect(key)}>{key} · {label}</button>)}</section>}
+ {(!datasets.length||catalog||panel==='Import data')?null:analysis?<Analytics key={space.tables[source]?source:Object.keys(space.tables)[0]} {...{api,tables:space.tables,refresh,initialSource:space.tables[source]?source:Object.keys(space.tables)[0]}}/>:<><section className="box"><label>Dataset for counts <select value={source} onChange={e=>{select(e.target.value);change('')}}>{datasets.map(t=><option key={t}>{t}</option>)}</select></label>
  {datasets.includes('olist_order_items_dataset')&&<p>Olist shortcuts use orders with items, prices including freight and first reviews weighted by item count.</p>}
  <div className="row"><Sparkles/><input aria-label="Question" placeholder="How many rows?" value={question} disabled={busy} onChange={e=>{ask(e.target.value);show(undefined)}}/>
  <button disabled={busy||!question.trim()} onClick={()=>run(async()=>{change('');change(await api('generate',{text:question,selected:source}))})}>Generate SQL</button></div>
