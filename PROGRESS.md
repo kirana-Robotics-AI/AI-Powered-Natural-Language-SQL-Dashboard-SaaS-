@@ -13,3 +13,5 @@ APP-02 · Phase 6 · High priority · Multi-file CSV selection, review and indep
 APP-03 · High · Local preparation and exploration. backend/analytics.py and frontend/Analytics.tsx integrated. Reviewed tenant boundaries and immutable outputs. Build and API tests passed. Remaining scope in ROADMAP.md. Commit via git log -1 -- backend/analytics.py.
 
 APP-04 · High · Folder input and automatic dataset profiling. Removed startup demo. See git log -1 -- frontend/src.tsx. Native folder picker test pending.
+
+APP-05 · High · Streaming import, Parquet, DuckDB, sampled profiling and progress UI. Build and five API tests passed. No full-size stress or browser test. Local only. See git log -1 -- backend/storage.py.

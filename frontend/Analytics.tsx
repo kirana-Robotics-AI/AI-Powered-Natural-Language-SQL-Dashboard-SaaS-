@@ -2,7 +2,7 @@ import {useState,useEffect} from 'react'
 import './analytics.css'
 
 type Field={name:string,type:string,missing:number,complete:number,distinct:number,candidate_key:boolean,frequent:[string,number][],mean?:number,median?:number,outliers?:number}
-type Report={columns:Field[],rows:number,duplicates:number,missing:number,score:number,completeness:number,uniqueness:number,sample:unknown[][],history:unknown[],affected:number}
+type Report={total:number,columns:Field[],rows:number,duplicates:number,missing:number,score:number,completeness:number,uniqueness:number,sample:unknown[][],history:unknown[],affected:number}
 type Metric={groups:[string|null,number][],total:number,excluded:number}
 const empty={name:'',industry:'',objective:'',questions:'',metric:'',target:null as number|null}
 type Brief=typeof empty
@@ -51,7 +51,8 @@ export function Analytics({api,tables,refresh,initialSource}:Props & {initialSou
  <button disabled={!report} onClick={download}>Export JSON</button><button className="plain" onClick={()=>window.print()}>Print report</button></div>
  {busy&&<p>Calculating…</p>}{error&&<p role="alert">{error}</p>}
  {report&&active&&<>
- <div className="metrics">{Object.entries({'Rows':report.rows,'Columns':report.columns.length,'Missing cells':report.missing,'Duplicate rows':report.duplicates,'Quality / 100':report.score}).map(([k,v])=><div key={k}><small>{k}</small><b>{fmt(v)}</b></div>)}</div>
+ {report.total>report.rows&&<section className="box"><b>Sample profile · first {fmt(report.rows)} of {fmt(report.total)} rows</b><p>Quality, missing cells, duplicates and column statistics describe this sample only. Metric explorer uses all rows. Use SQL for large joins and transformations.</p></section>}
+ <div className="metrics">{Object.entries({'Total rows':report.total,'Columns':report.columns.length,'Missing cells':report.missing,'Duplicate rows':report.duplicates,'Quality / 100':report.score}).map(([k,v])=><div key={k}><small>{k}</small><b>{fmt(v)}</b></div>)}</div>
  <section className="box"><h3>What stands out in {source}</h3>
  {report.missing>0&&<p>Most missing values · {[...report.columns].sort((a,b)=>b.missing-a.missing)[0].name}. Review blanks before aggregating.</p>}
  {report.duplicates>0&&<p>{report.duplicates} repeated rows. Check whether they represent separate events before removing them.</p>}

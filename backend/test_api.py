@@ -71,3 +71,18 @@ def test_old_sample_is_archived(tmp_path, monkeypatch):
         assert conn.execute("SELECT COUNT(*) FROM _legacy_sample").fetchone() == (144,)
     finally:
         session.close()
+
+
+def test_streaming(tmp_path, monkeypatch):
+    monkeypatch.setattr(api,"data",tmp_path)
+    with TestClient(api.app,headers={"x-studio":"1"}) as client:
+        client.post("/api/auth/register",json={"username":"large","password":"test-only-123"})
+        body="category,qty,notes\n"+("a,3,"+"x"*100+"\n")*25000
+        assert client.post("/api/import/big",content=body).json()==25000
+        profile=client.get("/api/profile/big").json()
+        assert profile["total"]==25000 and profile["rows"]==10000
+        assert client.get("/api/metric/big?field=qty&group=category&method=sum").json()["total"]==75000
+        wide=",".join(f"col{i}" for i in range(1000))+"\n"+",".join(["1"]*1000)
+        assert client.post("/api/import/wide",content=wide).json()==1
+        assert len(list(tmp_path.glob("*.datasets/*.parquet")))==2
+        assert client.post("/api/import/oversized",headers={"content-length":"500000001"}).status_code==413

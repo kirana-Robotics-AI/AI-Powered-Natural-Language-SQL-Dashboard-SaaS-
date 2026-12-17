@@ -9,3 +9,5 @@ APP-02 · Replaced automatic single-file upload with a review list, editable tab
 APP-03 · Added analytics view, briefs, profiles, versioned cleaning, join checks, grouped metrics and local exports.
 
 APP-04 · Archive exact legacy sample, allow folder selection and summarize each successful CSV.
+
+APP-05 · Stream CSV to disk and convert with DuckDB. Preserve SQLite query compatibility.

@@ -20,3 +20,5 @@ On a fresh visit app.py imports main.py, initializes users.db and sets session d
 React → same-origin FastAPI → account store and separate SQLite file per random account ID. Optional OpenAI generation returns editable SQL. Original architecture above applies only to Streamlit.
 
 APP-03 · Analytics.tsx calls backend/analytics.py via authenticated FastAPI routes. Profiles run in memory. Derived table and lineage metadata commit together in the user database.
+
+APP-05 · Temporary upload → bounded worker → Parquet plus SQLite mirror. Server-owned DuckDB queries only. No persistent job queue.

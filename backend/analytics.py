@@ -1,3 +1,5 @@
+from .storage import MAX_TABLES, parquet, engine
+from contextlib import closing
 from collections import Counter
 from datetime import datetime, timezone
 from statistics import mean, median, stdev, variance, quantiles
@@ -124,6 +126,10 @@ def install(app, workspace, schema):
         cols=schema(c).get(table)
         if not cols or table.startswith("_"):
             raise HTTPException(404,"Unknown dataset.")
+        file=parquet(c,table)
+        if file.exists() and (c.execute("SELECT bytes FROM _imports WHERE name=?",(table,)).fetchone()[0]>8_000_000 or
+                c.execute(f'SELECT count(*) FROM "{table}"').fetchone()[0]*len(cols)>250000):
+            raise HTTPException(422,"For large datasets use the SQL editor for transformations and joins.")
         return cols,c.execute(f'SELECT * FROM "{table}"').fetchall()
 
     def metadata(c):
@@ -143,7 +149,19 @@ def install(app, workspace, schema):
 
     @app.get("/api/profile/{table}")
     def report(table:str,c=Depends(workspace)):
-        cols,rows=read(c,table)
+        cols=schema(c).get(table)
+        if not cols:
+            raise HTTPException(404,"Unknown dataset.")
+        path=parquet(c,table)
+        if path.exists():
+            with closing(engine()) as d:
+                total=d.execute("SELECT count(*) FROM read_parquet(?)",[str(path)]).fetchone()[0]
+                width=c.execute("SELECT width FROM _imports WHERE name=?",(table,)).fetchone()[0]
+                limit=min(10000,100000//len(cols),max(1,8000000//width))
+                rows=d.execute("SELECT * FROM read_parquet(?) LIMIT ?",[str(path),limit]).fetchall()
+        else:
+            cols,rows=read(c,table)
+            total=len(rows)
         metadata(c)
         history=[]
         source=table
@@ -154,7 +172,7 @@ def install(app, workspace, schema):
             step=json.loads(record[0])
             history.append(step)
             source=step["source"]
-        return dict(**profile(cols,rows), history=history, source=table, generated=datetime.now(timezone.utc))
+        return dict(**profile(cols,rows), total=total, history=history, source=table, generated=datetime.now(timezone.utc))
 
     @app.post("/api/prepare/{table}")
     def prepare(table:str,rule:Rule,c=Depends(workspace)):
@@ -167,7 +185,7 @@ def install(app, workspace, schema):
                 c.execute("BEGIN IMMEDIATE")
                 metadata(c)
                 tables=schema(c)
-                if not affected or rule.output in tables or rule.output.startswith("sqlite_") or len(tables)>=20:
+                if not affected or rule.output in tables or rule.output.startswith("sqlite_") or len(tables)>=MAX_TABLES:
                     raise HTTPException(409,"Use a fresh table name, ensure changes exist and check capacity.")
                 fields=",".join(f'"{x}"' for x in cols)
                 c.execute(f'CREATE TABLE "{rule.output}" ({fields})')
@@ -180,6 +198,36 @@ def install(app, workspace, schema):
     @app.get("/api/metric/{table}")
     def metric(table:str, field:str, group:str, method:Literal["sum","average","count","distinct"],
                c=Depends(workspace)):
+        cols=schema(c).get(table,[])
+        if field not in cols or group not in cols:
+            raise HTTPException(400,"Unknown field.")
+        path=parquet(c,table)
+        if path.exists():
+            from duckdb import Error
+            expression={"sum":"sum(try_cast(v as double))","average":"avg(try_cast(v as double))",
+                        "count":"count(*)","distinct":"count(distinct v)"}[method]
+            try:
+                with closing(engine()) as d:
+                    total=d.execute("SELECT count(*) FROM read_parquet(?)",[str(path)]).fetchone()[0]
+                    result=d.execute(f"""
+                        WITH src AS (
+                          SELECT CASE WHEN trim("{group}")='' THEN NULL ELSE "{group}" END AS k,
+                                 "{field}" AS v FROM read_parquet(?)
+                        )
+                        SELECT grouping(k), k, {expression}, count(*),
+                          count(*) FILTER (WHERE NOT regexp_full_match(trim(v),
+                            '[+-]?(0|[1-9][0-9]{{0,13}})([.][0-9]{{1,12}})?'))
+                        FROM src WHERE trim(v)<>''
+                        GROUP BY GROUPING SETS ((k),()) ORDER BY 1 DESC,2 LIMIT 102
+                    """,[str(path)]).fetchall()
+            except Error:
+                raise HTTPException(422,"Metric exceeds processing limits. Choose another field.")
+            _,_,value,n,bad=result[0]
+            if not n or len(result)>101:
+                raise HTTPException(400,"Choose a populated measure and up to 100 groups.")
+            if method in ("sum","average") and bad:
+                raise HTTPException(400,"Measure contains non-numeric values or unsupported precision.")
+            return dict(total=value,groups=[[r[1],r[2]] for r in result[1:]],excluded=total-n)
         cols,rows=read(c,table)
         if field not in cols or group not in cols:
             raise HTTPException(400,"Unknown field.")

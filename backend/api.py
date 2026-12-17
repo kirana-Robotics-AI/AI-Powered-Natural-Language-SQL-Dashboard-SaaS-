@@ -1,6 +1,7 @@
-import csv
+import tempfile
+from starlette.concurrency import run_in_threadpool
+from .storage import ingest, FILE_BYTES, MAX_TABLES
 import hashlib
-import io
 import json
 import os
 import re
@@ -114,43 +115,26 @@ def schema(c):
 
 @app.get("/api/workspace")
 def overview(account=Depends(user), c=Depends(workspace)):
-    return dict(name=account[1], tables=schema(c), ai=bool(os.getenv("OPENAI_API_KEY")))
+    return dict(name=account[1], tables=schema(c), capacity=MAX_TABLES, ai=bool(os.getenv("OPENAI_API_KEY")))
 
 
 @app.post("/api/import/{table}")
 async def upload(table: str, request: Request, account=Depends(user)):
     if not re.fullmatch("[a-z][a-z0-9_]{0,31}", table) or table.startswith("sqlite_"):
         raise HTTPException(400, "Use lowercase letters, digits and underscores, starting with a letter.")
-    raw = bytearray()
-    async for part in request.stream():
-        if len(raw)+len(part) > 2_000_000:
-            raise HTTPException(413, "Maximum file size is 2 MB.")
-        raw.extend(part)
-    try:
-        reader = csv.reader(io.StringIO(raw.decode("utf-8-sig")), strict=True)
-        fields = [re.sub(r"[^A-Za-z0-9_]+", "_", h.strip()) for h in next(reader)]
-        if not 1 <= len(fields) <= 40 or len(set(map(str.lower, fields))) != len(fields) or any(
-                not re.fullmatch("[A-Za-z_][A-Za-z0-9_]{0,63}", f) for f in fields):
-            raise ValueError
-        rows = []
-        for row in reader:
-            if not row:
-                continue
-            if len(rows) >= 10000 or len(row) != len(fields) or any(len(x)>2000 for x in row):
-                raise ValueError
-            rows.append(row)
-        if not rows:
-            raise ValueError
-    except (ValueError, StopIteration, csv.Error):
-        raise HTTPException(400, "Use UTF-8 CSV with unique simple headers, 1–40 columns and 1–10,000 rows.")
-    with closing(db(account[0])) as c, c:
-        c.execute("BEGIN IMMEDIATE")
-        if table in schema(c) or len(schema(c)) >= 20:
-            raise HTTPException(409, "Table already exists or workspace is full.")
-        cols = ",".join(f'"{f}"' for f in fields)
-        c.execute(f'CREATE TABLE "{table}" ({cols})')
-        c.executemany(f'INSERT INTO "{table}" VALUES ({",".join("?" for _ in fields)})', rows)
-    return len(rows)
+    length=request.headers.get("content-length","0")
+    if not length.isdecimal() or len(length)>16 or int(length)>FILE_BYTES:
+        raise HTTPException(413,"Maximum file size is 500 MB.")
+    with tempfile.TemporaryDirectory() as directory:
+        path=Path(directory)/"incoming.csv"
+        size=0
+        with path.open("wb") as output:
+            async for part in request.stream():
+                size+=len(part)
+                if size>FILE_BYTES:
+                    raise HTTPException(413,"Maximum file size is 500 MB.")
+                await run_in_threadpool(output.write,part)
+        return await run_in_threadpool(ingest,db,schema,account[0],table,path)
 
 
 class Query(BaseModel):
@@ -185,7 +169,7 @@ def query(q: Query, c=Depends(workspace)):
 
     c.execute("PRAGMA query_only=ON")
     c.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 100000)
-    c.setlimit(sqlite3.SQLITE_LIMIT_COLUMN, 50)
+    c.setlimit(sqlite3.SQLITE_LIMIT_COLUMN, 1000)
     c.setlimit(sqlite3.SQLITE_LIMIT_EXPR_DEPTH, 50)
     c.set_authorizer(authorize)
     deadline = time.monotonic()+2

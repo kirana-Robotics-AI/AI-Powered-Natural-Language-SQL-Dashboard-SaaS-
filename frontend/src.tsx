@@ -4,7 +4,7 @@ import {useEffect,useState} from 'react'
 import {Database, Layers3, Play, Sparkles, LogOut, Upload, Table2, ChartColumn, ArrowRight, History, Terminal} from 'lucide-react'
 import './style.css'
 
-type Space={name:string,tables:Record<string,string[]>,ai:boolean}
+type Space={capacity:number,name:string,tables:Record<string,string[]>,ai:boolean}
 type ImportItem={file:File,name:string,rows?:number,error?:string}
 type Result={columns:string[],rows:(string|number|null)[][],truncated:boolean}
 async function api(path:string,body?:object){
@@ -52,8 +52,24 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  async function summarize(name:string){
   try{
    const r=await api('profile/'+name)
-   record(old=>({...old,[name]:r.rows+' rows · '+r.columns.length+' columns · '+r.missing+' missing cells · '+r.duplicates+' duplicate rows · '+r.score+' / 100'}))
+   record(old=>({...old,[name]:r.total+' rows · '+(r.total>r.rows?'first '+r.rows+' profiled · ':'')+r.columns.length+' columns · '+r.missing+' missing cells · '+r.duplicates+' duplicate rows · '+r.score+' / 100'}))
   }catch{record(old=>({...old,[name]:'Analysis failed. Select to retry.'}))}
+ }
+ const [progress,track]=useState('')
+ function send(item:ImportItem){
+  return new Promise<number>((resolve,reject)=>{
+   const xhr=new XMLHttpRequest()
+   xhr.open('POST','/api/import/'+item.name)
+   xhr.setRequestHeader('X-Studio','1')
+   xhr.setRequestHeader('Content-Type','text/csv')
+   xhr.responseType='json'
+   track('Uploading '+item.name)
+   xhr.upload.onprogress=e=>track(item.name+' · '+Math.floor(100*e.loaded/item.file.size)+'% uploaded')
+   xhr.upload.onload=()=>track('Processing '+item.name+' into Parquet…')
+   xhr.onload=()=>xhr.status===200?resolve(xhr.response):reject(Error(xhr.response?.detail||'Import failed'))
+   xhr.onerror=()=>reject(Error('Upload interrupted. Check the server.'))
+   xhr.send(item.file)
+  })
  }
  const [batch,queue]=useState<ImportItem[]>([])
  function selectFiles(files:File[]){
@@ -75,13 +91,14 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  }
  function issue(item:ImportItem){
   if(item.rows!==undefined)return ''
-  if(!/\.csv$/i.test(item.file.name)||!item.file.size||item.file.size>2000000)return 'Choose a nonempty CSV up to 2 MB.'
+  if(!/\.csv$/i.test(item.file.name)||!item.file.size||item.file.size>500000000)return 'Choose a nonempty CSV up to 500 MB.'
   if(!/^[a-z][a-z0-9_]{0,31}$/.test(item.name)||item.name.startsWith('sqlite_'))return 'Use lowercase letters, numbers and underscores. Start with a letter.'
   if(Object.hasOwn(space.tables,item.name)||batch.some(other=>other!==item&&other.name===item.name))return 'Choose a unique table name.'
   return ''
  }
  const pending=batch.filter(item=>item.rows===undefined)
- const capacity=20-Object.keys(space.tables).length
+ const oversized=pending.reduce((sum,item)=>sum+item.file.size,0)>2000000000
+ const capacity=space.capacity-Object.keys(space.tables).length
  function importFiles(){
   void run(async()=>{
    const updated=[...batch]
@@ -89,11 +106,13 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
    for(const item of pending){
     const index=batch.indexOf(item)
     try{
-     const rows=await api('import/'+item.name,item.file)
+     const rows=await send(item)
      updated[index]={...item,rows,error:undefined}
      first ||= item.name
+     track('Profiling '+item.name+'…')
      await summarize(item.name)
     }catch(e){updated[index]={...item,error:(e as Error).message}}
+    track('')
     queue([...updated])
    }
    await refresh()
@@ -125,7 +144,7 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  {batch.length>0&&<section className="box imports">
  <div className="row"><Upload/> CSV import · {batch.length-pending.length} of {batch.length} imported
  <button className="plain" disabled={busy} onClick={()=>queue([])}>{pending.length?'Clear list':'Done'}</button></div>
- <p>One table per file. Up to 2 MB per CSV. Use Add CSV files to include more.</p>
+ <p>One table per file. Up to 500 MB per CSV. Use Add CSV files to include more.</p>
  {batch.map((item,index)=><div className="fileRow" key={index}>
  <span>{item.file.webkitRelativePath||item.file.name} · {Math.ceil(item.file.size/1000)} KB</span>
  <input aria-label={'Table name for '+item.file.name} value={item.name} maxLength={32} disabled={busy||item.rows!==undefined}
@@ -134,8 +153,10 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  <button className="plain" disabled={busy} onClick={()=>queue(batch.filter(x=>x!==item))}>Remove</button>}
  {(issue(item)||item.error)&&<strong role="alert">{issue(item)||item.error}</strong>}
  </div>)}
+ {progress&&<p role="status">{progress}</p>}
+ {oversized&&<p>Batch exceeds 2 GB. Remove files and import in batches.</p>}
  {pending.length>capacity&&<p>Only {capacity} table slots available. Remove some files to continue.</p>}
- {pending.length>0&&<button disabled={busy||pending.length>capacity||pending.some(issue)} onClick={importFiles}>Import &amp; analyze {pending.length} {pending.length===1?'file':'files'}</button>}
+ {pending.length>0&&<button disabled={busy||oversized||pending.length>capacity||pending.some(issue)} onClick={importFiles}>Import &amp; analyze {pending.length} {pending.length===1?'file':'files'}</button>}
  </section>}
  {analysis&&Object.keys(summaries).length>0&&<section className="box"><h3>Import analysis</h3>{Object.entries(summaries).map(([key,label])=><button key={key} className="plain" onClick={()=>inspect(key)}>{key} · {label}</button>)}</section>}
  {!Object.keys(space.tables).length?<section className="box"><h2>Start with your own data</h2><p>Choose Add CSV folder or Add CSV files. Review the list, then select Import &amp; analyze. Each CSV becomes a separate dataset. Subfolders are included.</p></section>:analysis?<Analytics key={source} {...{api,tables:space.tables,refresh,initialSource:source||Object.keys(space.tables)[0]}}/>:<><section className="box"><div className="row"><Sparkles/><input aria-label="Question" placeholder={space.ai?'Ask a question about your tables':'AI off · set OPENAI_API_KEY to enable'} value={question} disabled={!space.ai} onChange={e=>ask(e.target.value)}/>

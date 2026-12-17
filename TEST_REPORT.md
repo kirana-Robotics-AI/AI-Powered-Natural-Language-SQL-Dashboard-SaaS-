@@ -13,3 +13,5 @@ APP-02 · Two API tests passed. Two valid CSVs around a rejected file joined suc
 APP-03 · Three API tests passed including score, missing data, preview, lineage, isolation, metric SQL comparison and offsetting join losses. Vite and TypeScript passed. No browser workflow or load tests.
 
 APP-04 · Build and four tests passed including legacy sample migration, blank workspace, user sales table and profile checks.
+
+APP-05 · Five API tests passed including 25,000 rows, full sum 75,000, 1,000 columns and 500,000,001-byte declared length rejection. No 500 MB upload benchmark.
