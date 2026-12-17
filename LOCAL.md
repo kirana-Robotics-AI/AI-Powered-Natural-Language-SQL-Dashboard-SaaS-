@@ -36,3 +36,5 @@ Remove deletes one saved dataset. Clear all permanently removes all listed datas
 Manage datasets lists stored tables and sizes. Select a name for analytics. Renaming updates version links but requires manual SQL edits. Export CSV streams current headers and data. Stored uses the Parquet modification time.
 
 P1-04 · Analytics → Dataset profile → Profile type. Select Auto to reset. Profile overrides are per dataset. Ambiguous slash dates remain text automatically. Manual Date tries day first. Geographic labels use column names and do not verify locations. Percentages are percentage points.
+
+Import and process validates and profiles CSVs before commit. For the standard Olist orders, order items, customers, products and reviews filenames, the browser requests a separate item-level master. For existing raw workspaces click Process data. First imported review per order matches the Power BI reference. Use a fresh workspace for unrelated batches. Custom joins remain manual.

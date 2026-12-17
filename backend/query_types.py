@@ -5,7 +5,7 @@ import sqlite3
 from .cache import Cache, snapshot
 
 types = Cache()
-number = re.compile(r"[+-]?(?:0|[1-9][0-9]{0,13})(?:\.[0-9]{1,12})?")
+number = re.compile(r"[+-]?(?:0|[1-9][0-9]{0,13})(?:\.[0-9]{1,18})?")
 identifier = re.compile(r"(^|_)(id|sku|uuid|code|zip|postcode|postal|phone|barcode)(_|$)", re.I)
 
 

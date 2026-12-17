@@ -27,3 +27,5 @@ P1-05 · Cache repeat profile reads and table counts.
 SQL-01 · Apply temporary numeric projections to plain numeric columns and treat blank inputs as NULL for unqualified queries. Keep ID columns intact.
 
 SQL-02 · Added local question templates, schema-based counts and Olist calculations.
+
+ETL-01 · Profile CSV before commit, build and validate Olist item table before SQL, recognize long decimal exports.

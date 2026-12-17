@@ -17,7 +17,7 @@ def blank(x):
 
 
 def numbers(values):
-    if not values or not all(re.fullmatch(r"[+-]?(?:0|[1-9]\d{0,13})(?:\.\d{1,12})?", str(x).strip()) for x in values):
+    if not values or not all(re.fullmatch(r"[+-]?(?:0|[1-9]\d{0,13})(?:\.\d{1,18})?", str(x).strip()) for x in values):
         return []
     return list(map(float, values))
 
@@ -297,7 +297,7 @@ def install(app, workspace, schema):
                         )
                         SELECT grouping(k), k, {expression}, count(*),
                           count(*) FILTER (WHERE NOT regexp_full_match(trim(v),
-                            '[+-]?(0|[1-9][0-9]{{0,13}})([.][0-9]{{1,12}})?'))
+                            '[+-]?(0|[1-9][0-9]{{0,13}})([.][0-9]{{1,18}})?'))
                         FROM src WHERE trim(v)<>''
                         GROUP BY GROUPING SETS ((k),()) ORDER BY 1 DESC,2 LIMIT 102
                     """,[str(path)]).fetchall()

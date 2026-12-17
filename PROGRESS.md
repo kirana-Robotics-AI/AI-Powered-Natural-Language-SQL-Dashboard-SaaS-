@@ -27,3 +27,5 @@ P1-04 · High · Profile type inference and account-scoped metadata corrections.
 P1-05 · Performance · Implemented bounded workspace profile and catalog count caches. Local benchmarks and isolation tests passed. Browser workflow pending. See git log -1 -- backend/cache.py.
 
 SQL-01 · High · Numeric regression fixed. Need actual failing question to confirm remaining symptoms. See git log -1 -- backend/query_types.py.
+
+ETL-01 · High · Processing gate and Olist integration. Original files preserved. See git log -1 -- backend/processing.py.

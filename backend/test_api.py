@@ -178,8 +178,29 @@ def test_olist_questions(tmp_path,monkeypatch):
         assert answer("How many unique orders are there?")==2
         assert answer("What is the average order value?")==33
         assert answer("What is the average customer review score?")==4
-        assert answer("How many records are in the processed dataset?")==3
+        assert client.post("/api/generate",json={"text":"How many records are in the processed dataset?"}).status_code==422
         question="How many columns are in the processed dataset?"
         assert client.post("/api/generate",json={"text":question}).status_code==422
         upload("processed","a,b,c,d\n1,2,3,4")
         assert answer(question)==4
+
+
+def test_processing_gate(tmp_path, monkeypatch):
+    from .processing import REQUIRED
+    monkeypatch.setattr(api,"data",tmp_path)
+    with TestClient(api.app,headers={"x-studio":"1"}) as client:
+        client.post("/api/auth/register",json={"username":"process","password":"testing-local"}).raise_for_status()
+        values=dict(order_purchase_timestamp="2026-02-05",price="12",freight_value="3",review_score="4")
+        for name,fields in REQUIRED.items():
+            cols=fields.split()
+            body=",".join(cols)+"\n"+",".join(values.get(f,"1") for f in cols)
+            client.post("/api/import/"+name,content=body).raise_for_status()
+        assert client.post("/api/query",json={"text":"SELECT 1"}).status_code==409
+        assert client.post("/api/process").json()["dataset"]=="olist_processed"
+        for question,expected in [("How many columns are in the processed dataset?",21),
+                                  ("How many records are in the processed dataset?",1),
+                                  ("How many unique orders are there?",1),
+                                  ("What is the average order value?",15),
+                                  ("What is the average customer review score?",4)]:
+            sql=client.post("/api/generate",json={"text":question}).raise_for_status().json()
+            assert client.post("/api/query",json={"text":sql}).raise_for_status().json()["rows"]==[[expected]]

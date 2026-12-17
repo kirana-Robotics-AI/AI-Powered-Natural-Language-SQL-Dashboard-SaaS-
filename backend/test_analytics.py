@@ -91,3 +91,11 @@ def test_profile_cache_isolation(tmp_path,monkeypatch):
         check("3")
         register("bravo")
         check("4\n5\n6")
+
+
+def test_exported_decimal_precision():
+    from .query_types import number
+    from .analytics import numbers
+    value = "28.619999999999997"
+    assert number.fullmatch(value)
+    assert round(numbers([value])[0], 2) == 28.62

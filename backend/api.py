@@ -3,6 +3,7 @@ from starlette.concurrency import run_in_threadpool
 from .storage import ingest, FILE_BYTES, MAX_TABLES, parquet
 from .query_types import prepare
 from .questions import local_sql
+from .processing import integrate, needs_processing
 import hashlib
 import json
 import os
@@ -126,7 +127,9 @@ def overview(account=Depends(user), c=Depends(workspace)):
     c.execute("CREATE TABLE IF NOT EXISTS _studio(kind TEXT,name TEXT,body TEXT,PRIMARY KEY(kind,name))")
     with c:
         c.execute("BEGIN")
-        return dict(name=account[1], tables=schema(c), revision=revision(c, account[0]),
+        tables=schema(c)
+        can_build=needs_processing(tables)
+        return dict(name=account[1], tables=tables, canBuild=can_build, revision=revision(c, account[0]),
                     capacity=MAX_TABLES, ai=bool(os.getenv("OPENAI_API_KEY")))
 
 
@@ -199,6 +202,11 @@ async def upload(table: str, request: Request, account=Depends(user)):
         return await run_in_threadpool(ingest,db,schema,account[0],table,path)
 
 
+@app.post("/api/process")
+def process(account=Depends(user),c=Depends(workspace)):
+    return {"dataset":integrate(c,db,schema,account[0])}
+
+
 class Query(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
     selected: str | None = None
@@ -206,16 +214,21 @@ class Query(BaseModel):
 
 @app.post("/api/generate")
 def generate(q: Query, c=Depends(workspace)):
-    local = local_sql(q.text, schema(c), q.selected)
+    tables=schema(c)
+    if needs_processing(tables):
+        raise HTTPException(409,"Process the Olist dataset before generating SQL.")
+    local = local_sql(q.text, tables, q.selected)
     if local:
         return local
     if not os.getenv("OPENAI_API_KEY"):
         raise HTTPException(503, "No local match. AI is disabled.")
+    if q.selected in tables and {"order_id","total_value","review_score"} <= set(tables[q.selected]):
+        tables={q.selected:tables[q.selected]}
     from openai import OpenAI
     try:
         with OpenAI(timeout=20, max_retries=0) as client:
             answer = client.chat.completions.create(model="gpt-4o-mini", messages=[
-                {"role":"system","content":"Return only one SQLite SELECT, no markdown. Use unqualified table names. Plain numeric measures are numeric, identifiers are text, blanks are NULL. Use real division for ratios. Avoid double counting by aggregating each many-side to the required grain before joining. Schema: "+json.dumps(schema(c))},
+                {"role":"system","content":"Return only one SQLite SELECT, no markdown. Use unqualified table names. Plain numeric measures are numeric, identifiers are text, blanks are NULL. Use real division for ratios. Avoid double counting by aggregating each many-side to the required grain before joining. Schema: "+json.dumps(tables)},
                 {"role":"user","content":f"Selected dataset: {q.selected}. Question: {q.text}"}])
             return answer.choices[0].message.content or ""
     except Exception:
@@ -225,6 +238,8 @@ def generate(q: Query, c=Depends(workspace)):
 @app.post("/api/query")
 def query(q: Query, c=Depends(workspace)):
     tables = schema(c)
+    if needs_processing(tables):
+        raise HTTPException(409,"Process the Olist dataset before querying.")
     functions = set("sum avg count min max round coalesce nullif lower upper length substr strftime date abs total ifnull trim".split())
 
     def authorize(action, target, field, database, source):

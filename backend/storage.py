@@ -61,6 +61,11 @@ def ingest(db, schema, owner, table, path):
                             total += len(chunk)
                         if not total:
                             raise ValueError
+                        # Profile the normalized import before committing it for SQL access.
+                        from .analytics import profile
+                        limit=min(10000,100000//len(fields),max(1,8000000//largest))
+                        sample=c.execute(f'SELECT * FROM "{table}" LIMIT ?', (limit,)).fetchall()
+                        profile(fields,sample)
                         c.execute("CREATE TABLE IF NOT EXISTS _imports(name TEXT PRIMARY KEY, bytes INTEGER, width INTEGER)")
                         c.execute("INSERT INTO _imports VALUES(?,?,?)",(table,path.stat().st_size,largest))
                         stage.rename(dest)

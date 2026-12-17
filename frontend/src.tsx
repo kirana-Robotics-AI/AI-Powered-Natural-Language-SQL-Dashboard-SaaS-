@@ -5,7 +5,7 @@ import {useEffect,useState} from 'react'
 import {Database, Layers3, Play, Sparkles, LogOut, Upload, Table2, ChartColumn, ArrowRight, History, Terminal} from 'lucide-react'
 import './style.css'
 
-type Space={revision:string,capacity:number,name:string,tables:Record<string,string[]>,ai:boolean}
+type Space={canBuild:boolean,revision:string,capacity:number,name:string,tables:Record<string,string[]>,ai:boolean}
 type ImportItem={file:File,name:string,rows?:number,error?:string}
 type Result={columns:string[],rows:(string|number|null)[][],truncated:boolean,numeric:string[]}
 async function api(path:string,body?:object){
@@ -44,7 +44,9 @@ function App(){
 function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=>Promise<void>,refresh:()=>Promise<void>,busy:boolean}){
  const [sql,edit]=useState(''),[question,ask]=useState(''),[result,show]=useState<Result>(),[chart,plot]=useState(true),[history,save]=useState<string[]>([])
  const [analysis,analyze]=useState(true)
- const [source,select]=useState(Object.keys(space.tables)[0]||'')
+ const master=Object.keys(space.tables).reverse().find(t=>['order_id','order_item_id','total_value','review_score'].every(f=>space.tables[t].includes(f)))
+ const needsBuild=space.canBuild&&!master
+ const [source,select]=useState(master||Object.keys(space.tables)[0]||'')
  const [summaries,record]=useState<Record<string,string>>({})
  const datasets=Object.keys(space.tables)
  const [catalog,setCatalog]=useState<{storage:number,items:{name:string,columns:number,rows:number,original:number|null,parquet:number|null,stored:string|null}[]}>()
@@ -115,6 +117,16 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  const ready=pending.filter(item=>!issue(item))
  const oversized=ready.reduce((sum,item)=>sum+item.file.size,0)>2000000000
  const capacity=space.capacity-Object.keys(space.tables).length
+ async function processOlist(){
+  track('Validating order items and building the processed dataset…')
+  try{
+   const {dataset}=await api('process',{})
+   if(!dataset)throw Error('Check the required Olist source columns.')
+   await refresh()
+   inspect(dataset)
+   await summarize(dataset)
+  }finally{track('')}
+ }
  function importFiles(){
   void run(async()=>{
    const updated=[...batch]
@@ -133,8 +145,14 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
    }
    await refresh()
    if(first){
-    inspect(first)
+    const imported=updated.filter(x=>x.rows!==undefined)
+    const combined=imported.find(x=>x.name==='olist_powerbi_dataset')
+    inspect(combined?.name||first)
     queue(updated.filter(item=>item.rows===undefined))
+    const sources=['orders','order_items','customers','products','order_reviews'].map(k=>'olist_'+k+'_dataset')
+    if(!combined && imported.some(x=>sources.includes(x.name)) && sources.every(t=>datasets.includes(t)||imported.some(x=>x.name===t))){
+     await processOlist()
+    }
    }
   })
  }
@@ -160,9 +178,11 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  <button aria-label={'Remove '+name} disabled={busy} onClick={()=>removeDataset(name)}>Remove</button>
  </div>)}
  <small><History/> THIS SESSION</small>
- {history.map(text=><button disabled={busy} key={text} onClick={()=>{analyze(false);change(text)}}>{text}</button>)}
+ {history.map(text=><button disabled={busy} key={text} onClick={()=>{if(!needsBuild){analyze(false);change(text)}}}>{text}</button>)}
  <button className="logout" disabled={busy} onClick={()=>run(async()=>{await api('logout',{});await refresh()})}><LogOut/> Sign out · {space.name}</button></aside>
- <article><div className="row"><small>WORKSPACE</small><button onClick={()=>{setCatalog(undefined);analyze(!analysis)}}>{analysis?"SQL editor":"Analytics"}</button></div><h1>{analysis?"Analytics":"Explore your data"}</h1>
+ <article><div className="row"><small>WORKSPACE</small><button disabled={busy||needsBuild||!datasets.length} onClick={()=>{setCatalog(undefined);analyze(!analysis)}}>{analysis?"SQL editor":"Analytics"}</button></div><h1>{analysis?"Analytics":"Explore your data"}</h1>
+ {progress&&<p role="status">{progress}</p>}
+ {needsBuild&&<section className="box"><h3>Process Olist before querying</h3><p>Validate keys and combine items, orders, customers, products and the first review per order. Your source tables stay available.</p><button disabled={busy} onClick={()=>run(processOlist)}>Process data</button></section>}
  {catalog&&<section className="box">
  <div className="row"><h3>Manage datasets</h3><button className="plain" onClick={()=>setCatalog(undefined)}>Close</button></div>
  <p>{catalog.items.length} datasets · {bytes(catalog.storage)} allocated across SQLite and active Parquet files</p>
@@ -193,14 +213,14 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  <button className="plain" disabled={busy} onClick={()=>queue(batch.filter(x=>x!==item))}>Remove</button>}
  {(issue(item)||item.error)&&<strong role="alert">{issue(item)||item.error}</strong>}
  </div>)}
- {progress&&<p role="status">{progress}</p>}
+
  {pending.length>ready.length&&<p role="status">{pending.length-ready.length} files need attention and will be skipped. Valid files can still be imported.</p>}
  {oversized&&<p>Batch exceeds 2 GB. Remove files and import in batches.</p>}
  {ready.length>capacity&&<p>Only {capacity} table slots available. Remove some files to continue.</p>}
- {pending.length>0&&<button disabled={busy||oversized||ready.length>capacity||!ready.length} onClick={importFiles}>Import &amp; analyze {ready.length} {ready.length===1?'file':'files'}</button>}
+ {pending.length>0&&<button disabled={busy||oversized||ready.length>capacity||!ready.length} onClick={importFiles}>Import &amp; process {ready.length} {ready.length===1?'file':'files'}</button>}
  </section>}
  {analysis&&Object.keys(summaries).length>0&&<section className="box"><h3>Import analysis</h3>{Object.entries(summaries).map(([key,label])=><button key={key} className="plain" onClick={()=>inspect(key)}>{key} · {label}</button>)}</section>}
- {!Object.keys(space.tables).length?<section className="box"><h2>Start with your own data</h2><p>Choose Add CSV folder or Add CSV files. Review the list, then select Import &amp; analyze. Each CSV becomes a separate dataset. Subfolders are included.</p></section>:analysis?<Analytics key={space.tables[source]?source:Object.keys(space.tables)[0]} {...{api,tables:space.tables,refresh,initialSource:space.tables[source]?source:Object.keys(space.tables)[0]}}/>:<><section className="box"><label>Dataset for counts <select value={source} onChange={e=>{select(e.target.value);change('')}}>{datasets.map(t=><option key={t}>{t}</option>)}</select></label>
+ {!Object.keys(space.tables).length?<section className="box"><h2>Start with your own data</h2><p>Choose Add CSV folder or Add CSV files. Review the list, then select Import &amp; process. Each CSV becomes a separate dataset. Subfolders are included.</p></section>:analysis?<Analytics key={space.tables[source]?source:Object.keys(space.tables)[0]} {...{api,tables:space.tables,refresh,initialSource:space.tables[source]?source:Object.keys(space.tables)[0]}}/>:<><section className="box"><label>Dataset for counts <select value={source} onChange={e=>{select(e.target.value);change('')}}>{datasets.map(t=><option key={t}>{t}</option>)}</select></label>
  {datasets.includes('olist_order_items_dataset')&&<p>Olist shortcuts use orders with items, prices including freight and first reviews weighted by item count.</p>}
  <div className="row"><Sparkles/><input aria-label="Question" placeholder="How many rows?" value={question} disabled={busy} onChange={e=>{ask(e.target.value);show(undefined)}}/>
  <button disabled={busy||!question.trim()} onClick={()=>run(async()=>{change('');change(await api('generate',{text:question,selected:source}))})}>Generate SQL</button></div>
