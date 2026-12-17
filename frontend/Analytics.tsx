@@ -13,8 +13,8 @@ function Sample({data}:{data:Report}){
  return <div className="scroll"><table><thead><tr>{data.columns.map(x=><th key={x.name}>{x.name}</th>)}</tr></thead>
  <tbody>{data.sample.map((r,i)=><tr key={i}>{r.map((v,j)=><td key={j}>{String(v??'')||'—'}</td>)}</tr>)}</tbody></table></div>
 }
-export function Analytics({api,tables,refresh}:Props){
- const [source,select]=useState('sales'), [report,set]=useState<Report>(),[field,pick]=useState(''),[group,dimension]=useState('')
+export function Analytics({api,tables,refresh,initialSource}:Props & {initialSource:string}){
+ const [source,select]=useState(initialSource), [report,set]=useState<Report>(),[field,pick]=useState(''),[group,dimension]=useState('')
  const [op,action]=useState('trim'),[value,fill]=useState(''),[output,name]=useState(''),[preview,review]=useState<Report>()
  const [error,warn]=useState(''),[busy,wait]=useState(false),[method,aggregate]=useState('sum'),[metric,measure]=useState<Metric>()
  const [brief,write]=useState(empty),[projects,list]=useState<Brief[]>([]),[saved,confirm]=useState(false)
@@ -52,11 +52,17 @@ export function Analytics({api,tables,refresh}:Props){
  {busy&&<p>Calculating…</p>}{error&&<p role="alert">{error}</p>}
  {report&&active&&<>
  <div className="metrics">{Object.entries({'Rows':report.rows,'Columns':report.columns.length,'Missing cells':report.missing,'Duplicate rows':report.duplicates,'Quality / 100':report.score}).map(([k,v])=><div key={k}><small>{k}</small><b>{fmt(v)}</b></div>)}</div>
+ <section className="box"><h3>What stands out in {source}</h3>
+ {report.missing>0&&<p>Most missing values · {[...report.columns].sort((a,b)=>b.missing-a.missing)[0].name}. Review blanks before aggregating.</p>}
+ {report.duplicates>0&&<p>{report.duplicates} repeated rows. Check whether they represent separate events before removing them.</p>}
+ {report.columns.filter(c=>c.mean!=null).slice(0,5).map(c=><p key={c.name}><b>{c.name}</b> · Mean {fmt(c.mean!)} · Median {fmt(c.median!)} · {c.outliers} potential outliers</p>)}
+ {report.columns.filter(c=>c.mean==null&&c.distinct>0&&c.distinct<report.rows-c.missing).slice(0,3).map(c=><p key={c.name}><b>{c.name}</b> · Most frequent: {String(c.frequent[0][0])} ({c.frequent[0][1]} rows)</p>)}
+ <details open><summary>Source preview · first 8 rows</summary><Sample data={report}/></details></section>
  <section className="box"><h3>Dataset profile</h3>
  <p>Quality averages completeness ({report.completeness}%) and unique rows ({report.uniqueness}%). Accuracy is unverified. Repeated rows may be legitimate.</p>
  <div className="scroll"><table><thead><tr>{choicesText(['Column','Inferred type','Complete','Missing','Distinct','Mean','Median','IQR flags'])}</tr></thead>
  <tbody>{report.columns.map(f=><tr key={f.name}><td>{f.name}{f.candidate_key?' · unique':''}</td><td>{f.type}</td><td><meter max={100} value={f.complete}/> {f.complete}%</td><td>{f.missing}</td><td>{f.distinct}</td><td>{f.mean==null?'—':fmt(f.mean)}</td><td>{f.median??'—'}</td><td>{f.outliers??'—'}</td></tr>)}</tbody></table></div>
- <details><summary>Source preview · first 8 rows</summary><Sample data={report}/></details>
+
  {!!report.history.length&&<details><summary>Version history</summary><pre>{JSON.stringify(report.history,null,2)}</pre></details>}</section>
  <section className="box"><div className="tools"><label>Analysis column<select value={field} onChange={e=>{pick(e.target.value);review(undefined);measure(undefined)}}>{choices(tables[source])}</select></label>
  <div>Most frequent · {active.frequent.map(([v,n])=>String(v).slice(0,24)+' ('+n+')').join(', ')||'No values'}</div></div>

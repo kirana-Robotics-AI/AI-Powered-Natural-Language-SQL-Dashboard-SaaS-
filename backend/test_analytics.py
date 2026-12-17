@@ -30,6 +30,7 @@ def test_analysis(tmp_path,monkeypatch):
         assert client.get("/api/profile/clean").status_code==404
 
 
+        assert client.post("/api/import/sales",content="month,product,revenue\nJan,ABC,7\nFeb,DEF,9").is_success
         assert client.get("/api/metric/sales?field=revenue&group=month&method=sum").json()["total"] == client.post("/api/query",json={"text":"SELECT SUM(revenue) FROM sales"}).json()["rows"][0][0]
         assert client.get("/api/metric/sales?field=product&group=month&method=sum").status_code==400
         for name,body in [("a","k\nx\ny"),("b","k\nx\nx")]:

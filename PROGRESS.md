@@ -11,3 +11,5 @@ APP-01 · Phases 5–7 · High priority · Local migration on feature/react-fast
 APP-02 · Phase 6 · High priority · Multi-file CSV selection, review and independent upload results in frontend/src.tsx and style.css. No overwrite. Backend tests and build passed. Browser upload pending. See git log -1 -- frontend/src.tsx.
 
 APP-03 · High · Local preparation and exploration. backend/analytics.py and frontend/Analytics.tsx integrated. Reviewed tenant boundaries and immutable outputs. Build and API tests passed. Remaining scope in ROADMAP.md. Commit via git log -1 -- backend/analytics.py.
+
+APP-04 · High · Folder input and automatic dataset profiling. Removed startup demo. See git log -1 -- frontend/src.tsx. Native folder picker test pending.

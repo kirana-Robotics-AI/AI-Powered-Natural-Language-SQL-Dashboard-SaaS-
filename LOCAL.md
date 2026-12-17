@@ -26,3 +26,5 @@ Select an imported dataset. The profile runs on demand over all rows within loca
 Choose a column and preview one operation. Review the affected count and first eight rows. Approve a fresh table name to save a copy. Select any prior dataset to revisit it. Copies count toward the workspace limit. Column statistics and version history expand in place.
 
 Metric explorer uses all rows, excludes blank measures and permits up to 100 groups. Distinct counts are computed separately per group and overall. Join checks are manual estimates before writing SQL. They do not intercept arbitrary SQL. JSON downloads include sample rows, frequent values and project text. Keep them private. Print uses browser print or Save as PDF.
+
+Use Add CSV folder in Chrome or Edge to include nested CSV files. Check names before Import & analyze. Spaces in headers become underscores. Limit 20 workspace tables including saved versions. Existing personal datasets persist across login.

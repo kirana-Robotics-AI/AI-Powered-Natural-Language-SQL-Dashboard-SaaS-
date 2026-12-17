@@ -92,15 +92,18 @@ def logout(request: Request, response: Response, account=Depends(user)):
 
 def workspace(account=Depends(user)):
     with closing(db(account[0])) as c:
-        if not c.execute("SELECT 1 FROM sqlite_master WHERE name='sales'").fetchone():
+        # Archive only the original seeded table. Never remove uploaded sales data.
+        ddl = c.execute("SELECT sql FROM sqlite_master WHERE name='sales'").fetchone()
+        if ddl and ddl[0] == "CREATE TABLE sales(month TEXT, region TEXT, product TEXT, revenue INTEGER)":
+            expected = [
+                (f"2026-{m:02}", region, product, (m*137+i*311+j*167)%950+150+m*35)
+                for m in range(1,13) for i,region in enumerate(["North","South","East","West"])
+                for j,product in enumerate(["Keyboard","Monitor","Headset"])]
             with c:
                 c.execute("BEGIN IMMEDIATE")
-                c.execute("CREATE TABLE IF NOT EXISTS sales(month TEXT, region TEXT, product TEXT, revenue INTEGER)")
-                if not c.execute("SELECT 1 FROM sales LIMIT 1").fetchone():
-                    c.executemany("INSERT INTO sales VALUES(?,?,?,?)", [
-                        (f"2026-{m:02}", region, product, (m*137+i*311+j*167)%950+150+m*35)
-                        for m in range(1,13) for i,region in enumerate(["North","South","East","West"])
-                        for j,product in enumerate(["Keyboard","Monitor","Headset"])])
+                if (not c.execute("SELECT 1 FROM sqlite_master WHERE name='_legacy_sample'").fetchone()
+                        and c.execute("SELECT * FROM sales ORDER BY rowid LIMIT 145").fetchall()==expected):
+                    c.execute("ALTER TABLE sales RENAME TO _legacy_sample")
         yield c
 
 
@@ -125,12 +128,14 @@ async def upload(table: str, request: Request, account=Depends(user)):
         raw.extend(part)
     try:
         reader = csv.reader(io.StringIO(raw.decode("utf-8-sig")), strict=True)
-        fields = next(reader)
+        fields = [re.sub(r"[^A-Za-z0-9_]+", "_", h.strip()) for h in next(reader)]
         if not 1 <= len(fields) <= 40 or len(set(map(str.lower, fields))) != len(fields) or any(
                 not re.fullmatch("[A-Za-z_][A-Za-z0-9_]{0,63}", f) for f in fields):
             raise ValueError
         rows = []
         for row in reader:
+            if not row:
+                continue
             if len(rows) >= 10000 or len(row) != len(fields) or any(len(x)>2000 for x in row):
                 raise ValueError
             rows.append(row)

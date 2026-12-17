@@ -11,3 +11,5 @@ APP-01 · TypeScript and Vite passed. One FastAPI integration test passed outsid
 APP-02 · Two API tests passed. Two valid CSVs around a rejected file joined successfully. TypeScript and Vite passed. File picker not browser-tested.
 
 APP-03 · Three API tests passed including score, missing data, preview, lineage, isolation, metric SQL comparison and offsetting join losses. Vite and TypeScript passed. No browser workflow or load tests.
+
+APP-04 · Build and four tests passed including legacy sample migration, blank workspace, user sales table and profile checks.

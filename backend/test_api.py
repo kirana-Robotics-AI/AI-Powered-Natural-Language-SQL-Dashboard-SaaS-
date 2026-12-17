@@ -12,7 +12,9 @@ def test_workspace(tmp_path, monkeypatch):
             return client.post("/api/query", json={"text":sql})
         assert client.get("/api/workspace").status_code == 401
         assert auth("register","alice").is_success
-        assert query("SELECT COUNT(*) FROM sales").json()["rows"] == [[144]]
+        assert client.get("/api/workspace").json()["tables"] == {}
+        assert client.post("/api/import/sales",content="Product name,qty\na,2").is_success
+        assert query("SELECT Product_name FROM sales").json()["rows"] == [["a"]]
         payload = "id,qty\n" + "001,4\n"*250
         assert client.post("/api/import/items", content=payload).json() == 250
         assert client.post("/api/import/items", content=payload).status_code == 409
@@ -50,3 +52,22 @@ def test_multiple_csv_imports(tmp_path, monkeypatch):
             "text": "SELECT SUM(qty * price) FROM orders JOIN prices USING(id)"
         })
         assert result.json()["rows"] == [[50]]
+
+
+def test_old_sample_is_archived(tmp_path, monkeypatch):
+    monkeypatch.setattr(api, "data", tmp_path)
+    c = api.db("test")
+    c.execute("CREATE TABLE IF NOT EXISTS sales(month TEXT, region TEXT, product TEXT, revenue INTEGER)")
+    c.executemany("INSERT INTO sales VALUES(?,?,?,?)", [
+        (f"2026-{m:02}", region, product, (m*137+i*311+j*167)%950+150+m*35)
+        for m in range(1,13) for i,region in enumerate(["North","South","East","West"])
+        for j,product in enumerate(["Keyboard","Monitor","Headset"])])
+    c.commit()
+    c.close()
+    session = api.workspace(("test", "test"))
+    try:
+        conn = next(session)
+        assert api.schema(conn) == {}
+        assert conn.execute("SELECT COUNT(*) FROM _legacy_sample").fetchone() == (144,)
+    finally:
+        session.close()

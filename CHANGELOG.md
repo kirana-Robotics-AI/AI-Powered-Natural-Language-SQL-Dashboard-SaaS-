@@ -7,3 +7,5 @@ APP-01 · Added local React and FastAPI workflow alongside Streamlit.
 APP-02 · Replaced automatic single-file upload with a review list, editable table names and import results.
 
 APP-03 · Added analytics view, briefs, profiles, versioned cleaning, join checks, grouped metrics and local exports.
+
+APP-04 · Archive exact legacy sample, allow folder selection and summarize each successful CSV.
