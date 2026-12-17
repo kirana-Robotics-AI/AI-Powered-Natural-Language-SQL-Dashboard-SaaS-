@@ -1,3 +1,4 @@
+import {collect,validate} from './imports'
 import {Analytics} from './Analytics'
 import {createRoot} from 'react-dom/client'
 import {useEffect,useState} from 'react'
@@ -73,37 +74,20 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  }
  const [batch,queue]=useState<ImportItem[]>([])
  function selectFiles(files:File[]){
-  files=files.filter(f=>/\.csv$/i.test(f.name))
-  if(!files.length){if(!batch.length)alert('No CSV files found.');return}
-  const used=new Set([...Object.keys(space.tables),...batch.map(item=>item.name)])
-  const added=files.map(file=>{
-   let base=file.name.toLowerCase().replace(/\.csv$/,'').replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'')||'dataset'
-   if(!/^[a-z]/.test(base)||base.startsWith('sqlite_'))base='data_'+base
-   let name=base.slice(0,32)
-   for(let n=2;used.has(name);n++){
-    const suffix='_'+n
-    name=base.slice(0,32-suffix.length)+suffix
-   }
-   used.add(name)
-   return {file,name}
-  })
+  const added=collect(files,batch,Object.keys(space.tables))
+  if(!added.length){alert('No CSV files found.');return}
   queue([...batch,...added])
  }
- function issue(item:ImportItem){
-  if(item.rows!==undefined)return ''
-  if(!/\.csv$/i.test(item.file.name)||!item.file.size||item.file.size>500000000)return 'Choose a nonempty CSV up to 500 MB.'
-  if(!/^[a-z][a-z0-9_]{0,31}$/.test(item.name)||item.name.startsWith('sqlite_'))return 'Use lowercase letters, numbers and underscores. Start with a letter.'
-  if(Object.hasOwn(space.tables,item.name)||batch.some(other=>other!==item&&other.name===item.name))return 'Choose a unique table name.'
-  return ''
- }
+ const issue=(item:ImportItem)=>validate(item,batch,space.tables)
  const pending=batch.filter(item=>item.rows===undefined)
- const oversized=pending.reduce((sum,item)=>sum+item.file.size,0)>2000000000
+ const ready=pending.filter(item=>!issue(item))
+ const oversized=ready.reduce((sum,item)=>sum+item.file.size,0)>2000000000
  const capacity=space.capacity-Object.keys(space.tables).length
  function importFiles(){
   void run(async()=>{
    const updated=[...batch]
    let first=''
-   for(const item of pending){
+   for(const item of ready){
     const index=batch.indexOf(item)
     try{
      const rows=await send(item)
@@ -154,9 +138,10 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  {(issue(item)||item.error)&&<strong role="alert">{issue(item)||item.error}</strong>}
  </div>)}
  {progress&&<p role="status">{progress}</p>}
+ {pending.length>ready.length&&<p role="status">{pending.length-ready.length} files need attention and will be skipped. Valid files can still be imported.</p>}
  {oversized&&<p>Batch exceeds 2 GB. Remove files and import in batches.</p>}
- {pending.length>capacity&&<p>Only {capacity} table slots available. Remove some files to continue.</p>}
- {pending.length>0&&<button disabled={busy||oversized||pending.length>capacity||pending.some(issue)} onClick={importFiles}>Import &amp; analyze {pending.length} {pending.length===1?'file':'files'}</button>}
+ {ready.length>capacity&&<p>Only {capacity} table slots available. Remove some files to continue.</p>}
+ {pending.length>0&&<button disabled={busy||oversized||ready.length>capacity||!ready.length} onClick={importFiles}>Import &amp; analyze {ready.length} {ready.length===1?'file':'files'}</button>}
  </section>}
  {analysis&&Object.keys(summaries).length>0&&<section className="box"><h3>Import analysis</h3>{Object.entries(summaries).map(([key,label])=><button key={key} className="plain" onClick={()=>inspect(key)}>{key} · {label}</button>)}</section>}
  {!Object.keys(space.tables).length?<section className="box"><h2>Start with your own data</h2><p>Choose Add CSV folder or Add CSV files. Review the list, then select Import &amp; analyze. Each CSV becomes a separate dataset. Subfolders are included.</p></section>:analysis?<Analytics key={source} {...{api,tables:space.tables,refresh,initialSource:source||Object.keys(space.tables)[0]}}/>:<><section className="box"><div className="row"><Sparkles/><input aria-label="Question" placeholder={space.ai?'Ask a question about your tables':'AI off · set OPENAI_API_KEY to enable'} value={question} disabled={!space.ai} onChange={e=>ask(e.target.value)}/>

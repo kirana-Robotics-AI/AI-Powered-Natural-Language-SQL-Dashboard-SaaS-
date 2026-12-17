@@ -15,3 +15,5 @@ APP-03 · High · Local preparation and exploration. backend/analytics.py and fr
 APP-04 · High · Folder input and automatic dataset profiling. Removed startup demo. See git log -1 -- frontend/src.tsx. Native folder picker test pending.
 
 APP-05 · High · Streaming import, Parquet, DuckDB, sampled profiling and progress UI. Build and five API tests passed. No full-size stress or browser test. Local only. See git log -1 -- backend/storage.py.
+
+P1-01 · High · Upload reliability. Reviewed partial failure handling. Valid selections proceed independently. Synthetic tests passed. See git log -1 -- backend/test_large_import.py. Next dataset management.
