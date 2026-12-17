@@ -7,3 +7,5 @@ A limited pattern check of historical Python changes outside venv found no match
 No application launch, dependency installation, automated runtime tests, external database calls, AI calls or Railway checks. No production security claims.
 
 APP-01 · TypeScript and Vite passed. One FastAPI integration test passed outside sandbox with temporary data covering account boundaries, CSV, SQL controls, logout and disabled AI. Browser verified login and registration forms only. No live provider test.
+
+APP-02 · Two API tests passed. Two valid CSVs around a rejected file joined successfully. TypeScript and Vite passed. File picker not browser-tested.

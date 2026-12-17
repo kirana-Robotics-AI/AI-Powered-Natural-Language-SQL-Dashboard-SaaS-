@@ -4,6 +4,7 @@ import {Database, Layers3, Play, Sparkles, LogOut, Upload, Table2, ChartColumn, 
 import './style.css'
 
 type Space={name:string,tables:Record<string,string[]>,ai:boolean}
+type ImportItem={file:File,name:string,rows?:number,error?:string}
 type Result={columns:string[],rows:(string|number|null)[][],truncated:boolean}
 const initial='SELECT month, SUM(revenue) AS revenue\nFROM sales\nGROUP BY month\nORDER BY month'
 async function api(path:string,body?:object){
@@ -41,6 +42,53 @@ function App(){
 
 function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=>Promise<void>,refresh:()=>Promise<void>,busy:boolean}){
  const [sql,edit]=useState(initial),[question,ask]=useState(''),[result,show]=useState<Result>(),[chart,plot]=useState(true),[history,save]=useState<string[]>([])
+ const [batch,queue]=useState<ImportItem[]>([])
+ function selectFiles(files:File[]){
+  const used=new Set([...Object.keys(space.tables),...batch.map(item=>item.name)])
+  const added=files.map(file=>{
+   let base=file.name.toLowerCase().replace(/\.csv$/,'').replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'')||'dataset'
+   if(!/^[a-z]/.test(base)||base.startsWith('sqlite_'))base='data_'+base
+   let name=base.slice(0,32)
+   for(let n=2;used.has(name);n++){
+    const suffix='_'+n
+    name=base.slice(0,32-suffix.length)+suffix
+   }
+   used.add(name)
+   return {file,name}
+  })
+  queue([...batch,...added])
+ }
+ function issue(item:ImportItem){
+  if(item.rows!==undefined)return ''
+  if(!/\.csv$/i.test(item.file.name)||!item.file.size||item.file.size>2000000)return 'Choose a nonempty CSV up to 2 MB.'
+  if(!/^[a-z][a-z0-9_]{0,31}$/.test(item.name)||item.name.startsWith('sqlite_'))return 'Use lowercase letters, numbers and underscores. Start with a letter.'
+  if(Object.hasOwn(space.tables,item.name)||batch.some(other=>other!==item&&other.name===item.name))return 'Choose a unique table name.'
+  return ''
+ }
+ const pending=batch.filter(item=>item.rows===undefined)
+ const capacity=20-Object.keys(space.tables).length
+ function importFiles(){
+  void run(async()=>{
+   const updated=[...batch]
+   let first=''
+   for(const item of pending){
+    const index=batch.indexOf(item)
+    try{
+     const rows=await api('import/'+item.name,item.file)
+     updated[index]={...item,rows,error:undefined}
+     first ||= item.name
+    }catch(e){updated[index]={...item,error:(e as Error).message}}
+    queue([...updated])
+   }
+   await refresh()
+   if(first){
+    const preview='SELECT * FROM "'+first+'" LIMIT 50'
+    change(preview)
+    show(await api('query',{text:preview}))
+    plot(false)
+   }
+  })
+ }
  function change(value:string){edit(value);show(undefined)}
  function execute(text:string){
   void run(async()=>{const data=await api('query',{text});show(data);save(prev=>[text,...prev.filter(x=>x!==text)].slice(0,10))})
@@ -52,15 +100,28 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  {Object.entries(space.tables).map(([name,cols])=><details key={name} open={name==='sales'}><summary>{name} {name==='sales'?'· sample':''}</summary>
  <button disabled={busy} onClick={()=>change('SELECT * FROM "'+name+'" LIMIT 50')}>View SQL</button>
  {cols.map(c=><div key={c}>{c}</div>)}</details>)}
- <label className="upload"><Upload/> Import CSV<input hidden disabled={busy} type="file" accept=".csv" onChange={e=>{
- const file=e.target.files?.[0];e.target.value=''
- if(file){const name=prompt('New table name',file.name.toLowerCase().replace(/\.csv$/,'').replace(/\W/g,'_'))
- if(name)void run(async()=>{await api('import/'+encodeURIComponent(name),file);await refresh();change('SELECT * FROM "'+name+'" LIMIT 50')})}
+ <label className="upload"><Upload/> Add CSV files<input hidden multiple disabled={busy} type="file" accept=".csv" onChange={e=>{
+ selectFiles(Array.from(e.target.files??[]));e.target.value=''
  }}/></label>
  <small><History/> THIS SESSION</small>
  {history.map(text=><button disabled={busy} key={text} onClick={()=>change(text)}>{text}</button>)}
  <button className="logout" disabled={busy} onClick={()=>run(async()=>{await api('logout',{});await refresh()})}><LogOut/> Sign out · {space.name}</button></aside>
  <article><small>WORKSPACE &nbsp; / &nbsp; QUERY EDITOR</small><h1>Explore your data</h1>
+ {batch.length>0&&<section className="box imports">
+ <div className="row"><Upload/> CSV import · {batch.length-pending.length} of {batch.length} imported
+ <button className="plain" disabled={busy} onClick={()=>queue([])}>{pending.length?'Clear list':'Done'}</button></div>
+ <p>One table per file. Up to 2 MB per CSV. Use Add CSV files to include more.</p>
+ {batch.map((item,index)=><div className="fileRow" key={index}>
+ <span>{item.file.name} · {Math.ceil(item.file.size/1000)} KB</span>
+ <input aria-label={'Table name for '+item.file.name} value={item.name} maxLength={32} disabled={busy||item.rows!==undefined}
+ onChange={e=>queue(batch.map(x=>x===item?{...x,name:e.target.value,error:undefined}:x))}/>
+ {item.rows!==undefined?<button className="plain" disabled={busy} onClick={()=>{plot(false);const text='SELECT * FROM "'+item.name+'" LIMIT 50';change(text);execute(text)}}>{item.rows} imported · Preview</button>:
+ <button className="plain" disabled={busy} onClick={()=>queue(batch.filter(x=>x!==item))}>Remove</button>}
+ {(issue(item)||item.error)&&<strong role="alert">{issue(item)||item.error}</strong>}
+ </div>)}
+ {pending.length>capacity&&<p>Only {capacity} table slots available. Remove some files to continue.</p>}
+ {pending.length>0&&<button disabled={busy||pending.length>capacity||pending.some(issue)} onClick={importFiles}>Import {pending.length} {pending.length===1?'file':'files'}</button>}
+ </section>}
  <section className="box"><div className="row"><Sparkles/><input aria-label="Question" placeholder={space.ai?'Ask a question about your tables':'AI off · set OPENAI_API_KEY to enable'} value={question} disabled={!space.ai} onChange={e=>ask(e.target.value)}/>
  <button disabled={!space.ai||busy||!question.trim()} onClick={()=>run(async()=>change(await api('generate',{text:question})))}>Generate SQL</button></div>
  {space.ai&&<p>Generation sends your question and schema to OpenAI. Review the SQL before running.</p>}</section>

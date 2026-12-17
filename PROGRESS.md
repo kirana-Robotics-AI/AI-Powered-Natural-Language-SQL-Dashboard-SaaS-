@@ -7,3 +7,5 @@ Static review documented. Practice and understanding pending. Concepts covered i
 Syntax and history checks recorded in TEST_REPORT.md. Historical account exposure needs triage. Runtime and persistence unverified. No app edits. Wait for learner feedback before local deployment.
 
 APP-01 · Phases 5–7 · High priority · Local migration on feature/react-fastapi from ebdaa6a. Implemented frontend/, backend/ and .gitignore updates. Learned API boundaries and SQLite authorizers. Build and integration test passed. Local use only. External database adapters and production controls pending. Commit via git log -1 -- backend/api.py.
+
+APP-02 · Phase 6 · High priority · Multi-file CSV selection, review and independent upload results in frontend/src.tsx and style.css. No overwrite. Backend tests and build passed. Browser upload pending. See git log -1 -- frontend/src.tsx.
