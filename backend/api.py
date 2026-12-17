@@ -106,7 +106,7 @@ def workspace(account=Depends(user)):
 
 def schema(c):
     return {name: [r[1] for r in c.execute(f'PRAGMA table_info("{name}")')]
-            for name, in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            for name, in c.execute("SELECT name FROM sqlite_master WHERE type='table'") if not name.startswith("_")}
 
 
 @app.get("/api/workspace")
@@ -202,6 +202,9 @@ def query(q: Query, c=Depends(workspace)):
     except (sqlite3.Error, TypeError, ValueError):
         raise HTTPException(400, "Check table and column names. Only small read-only queries are supported.")
 
+
+from .analytics import install
+install(app, workspace, schema)
 
 if (root / "frontend/dist").is_dir():
     app.mount("/", StaticFiles(directory=root / "frontend/dist", html=True))

@@ -16,3 +16,13 @@ Visit http://127.0.0.1:18746 and create a new local account. Existing Streamlit 
 CSV imports accept UTF-8 files up to 2 MB with simple unique headers. Values stay text to preserve IDs. Use CAST for numeric sorting. Query results show up to 200 rows. History lasts until reload or logout.
 
 Optional OPENAI_API_KEY in the server environment enables paid generation using the question and schema. Review SQL before running. Keep this build local.
+
+## APP-03 · Analytics workbench
+
+Start the server as above with port 18747. Open Analytics from the editor. Projects store briefs in your account. A brief is planning context, not a separate access boundary. Saving with the same name updates the brief. Reopen saved briefs after changing views.
+
+Select an imported dataset. The profile runs on demand over all rows within local upload limits. Blank means null, empty or whitespace. Duplicate counts exclude the first occurrence. The score averages the percentage of populated cells and the percentage of distinct entire rows. It cannot establish correctness. Unique columns are candidate keys only. Outliers use inclusive quartiles and 1.5 times IQR. Standard deviation and variance use the sample formula. Numeric detection is conservative and summaries use floating point. Leading zero identifiers stay text.
+
+Choose a column and preview one operation. Review the affected count and first eight rows. Approve a fresh table name to save a copy. Select any prior dataset to revisit it. Copies count toward the workspace limit. Column statistics and version history expand in place.
+
+Metric explorer uses all rows, excludes blank measures and permits up to 100 groups. Distinct counts are computed separately per group and overall. Join checks are manual estimates before writing SQL. They do not intercept arbitrary SQL. JSON downloads include sample rows, frequent values and project text. Keep them private. Print uses browser print or Save as PDF.

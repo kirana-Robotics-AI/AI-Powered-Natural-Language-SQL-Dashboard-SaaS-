@@ -21,3 +21,15 @@ Work one lesson at a time, 1–2 hours daily. Record requirements, design, imple
 17. Documentation and interview preparation
 
 APP-01 accelerates phases 5–7. Prioritize application features before AWS. Hosting remains deferred.
+
+## APP-03 · Workbench milestone and remaining scope
+
+1. Saved business briefs implemented. Add AI planning and project-scoped assets.
+2–3. CSV, SQLite and inferred column profiles available. Add file formats, database connectors, managed secrets, type overrides and dictionary.
+4–5. On-demand profiles and two-factor quality score. Add automatic import jobs, richer charts, reference checks and validation rules.
+6–8. Copy-based cleaning and manual join risk check. Add pipelines, formula transformations, visual joins and restore controls.
+9–11. Descriptive statistics and grouped exploration. Add inferential tests, business cohorts, statistical plots and semantic model editor.
+12–15. Existing SQL assistant plus aggregate explorer. Add query parsing, persistent KPIs, targets, reconciliation rules and contribution analysis.
+16–19. Basic charts, browser print and JSON. Add configurable dashboard canvas, evidence-linked assistant and formatted exports.
+20–23. Forecasting, jobs, shared workspaces, authorization and production governance remain open. Keep local data isolated by account.
+24–26. React and FastAPI modules with SQLite and API tests. Add browser regression and performance coverage before scaling. No deployment.

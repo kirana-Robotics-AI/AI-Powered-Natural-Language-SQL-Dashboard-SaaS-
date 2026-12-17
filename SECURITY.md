@@ -13,3 +13,5 @@ Commit 21915f88 added users.db with two account rows and an empty data.db. Commi
 - Schema metadata and user questions leave the app for OpenAI. Limit metadata and explain data sharing. No explicit result-row transfer in the prompt. Local database durability depends on hosting storage and backups.
 
 APP-01 uses Argon2id, hashed session tokens, eight-hour HTTP-only cookies and SQLite query controls. Local HTTP only. Add HTTPS secure cookies, abuse controls and resource isolation before hosting. Keep .local-data private and review OneDrive sync before using sensitive data.
+
+APP-03 · _studio stores private briefs and lineage outside the SQL allowlist. Use synthetic data during local testing. JSON reports include raw samples. Join checks are advisory.

@@ -25,3 +25,5 @@ If the path fails, check Get-Location. If no matches appear, verify git rev-pars
 Recall what persists after a rerun. Interview question — why should a database enforce permissions even when a page checks login?
 
 APP-01 · React handles user interactions. FastAPI enforces access rules. Change GROUP BY month to GROUP BY region and select region in the sample query. Compare four regions with twelve months.
+
+APP-03 · Equal row counts can hide join errors. Compare left keys x,y with right keys x,x. The inner join returns two rows but loses y.

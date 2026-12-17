@@ -1,3 +1,4 @@
+import {Analytics} from './Analytics'
 import {createRoot} from 'react-dom/client'
 import {useEffect,useState} from 'react'
 import {Database, Layers3, Play, Sparkles, LogOut, Upload, Table2, ChartColumn, ArrowRight, History, Terminal} from 'lucide-react'
@@ -42,6 +43,7 @@ function App(){
 
 function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=>Promise<void>,refresh:()=>Promise<void>,busy:boolean}){
  const [sql,edit]=useState(initial),[question,ask]=useState(''),[result,show]=useState<Result>(),[chart,plot]=useState(true),[history,save]=useState<string[]>([])
+ const [analysis,analyze]=useState(false)
  const [batch,queue]=useState<ImportItem[]>([])
  function selectFiles(files:File[]){
   const used=new Set([...Object.keys(space.tables),...batch.map(item=>item.name)])
@@ -82,7 +84,7 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
    }
    await refresh()
    if(first){
-    const preview='SELECT * FROM "'+first+'" LIMIT 50'
+    analyze(false);const preview='SELECT * FROM "'+first+'" LIMIT 50'
     change(preview)
     show(await api('query',{text:preview}))
     plot(false)
@@ -98,15 +100,15 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  const max=Math.max(1,...(result?.rows.map(row=>Number(row[1]))||[]))
  return <main className="workspace"><aside><Brand/><small><Database/> SQLITE · LOCAL</small>
  {Object.entries(space.tables).map(([name,cols])=><details key={name} open={name==='sales'}><summary>{name} {name==='sales'?'· sample':''}</summary>
- <button disabled={busy} onClick={()=>change('SELECT * FROM "'+name+'" LIMIT 50')}>View SQL</button>
+ <button disabled={busy} onClick={()=>{analyze(false);change('SELECT * FROM "'+name+'" LIMIT 50')}}>View SQL</button>
  {cols.map(c=><div key={c}>{c}</div>)}</details>)}
  <label className="upload"><Upload/> Add CSV files<input hidden multiple disabled={busy} type="file" accept=".csv" onChange={e=>{
  selectFiles(Array.from(e.target.files??[]));e.target.value=''
  }}/></label>
  <small><History/> THIS SESSION</small>
- {history.map(text=><button disabled={busy} key={text} onClick={()=>change(text)}>{text}</button>)}
+ {history.map(text=><button disabled={busy} key={text} onClick={()=>{analyze(false);change(text)}}>{text}</button>)}
  <button className="logout" disabled={busy} onClick={()=>run(async()=>{await api('logout',{});await refresh()})}><LogOut/> Sign out · {space.name}</button></aside>
- <article><small>WORKSPACE &nbsp; / &nbsp; QUERY EDITOR</small><h1>Explore your data</h1>
+ <article><div className="row"><small>WORKSPACE</small><button onClick={()=>analyze(!analysis)}>{analysis?"SQL editor":"Analytics"}</button></div><h1>{analysis?"Analytics":"Explore your data"}</h1>
  {batch.length>0&&<section className="box imports">
  <div className="row"><Upload/> CSV import · {batch.length-pending.length} of {batch.length} imported
  <button className="plain" disabled={busy} onClick={()=>queue([])}>{pending.length?'Clear list':'Done'}</button></div>
@@ -122,7 +124,7 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  {pending.length>capacity&&<p>Only {capacity} table slots available. Remove some files to continue.</p>}
  {pending.length>0&&<button disabled={busy||pending.length>capacity||pending.some(issue)} onClick={importFiles}>Import {pending.length} {pending.length===1?'file':'files'}</button>}
  </section>}
- <section className="box"><div className="row"><Sparkles/><input aria-label="Question" placeholder={space.ai?'Ask a question about your tables':'AI off · set OPENAI_API_KEY to enable'} value={question} disabled={!space.ai} onChange={e=>ask(e.target.value)}/>
+ {analysis?<Analytics {...{api,tables:space.tables,refresh}}/>:<><section className="box"><div className="row"><Sparkles/><input aria-label="Question" placeholder={space.ai?'Ask a question about your tables':'AI off · set OPENAI_API_KEY to enable'} value={question} disabled={!space.ai} onChange={e=>ask(e.target.value)}/>
  <button disabled={!space.ai||busy||!question.trim()} onClick={()=>run(async()=>change(await api('generate',{text:question})))}>Generate SQL</button></div>
  {space.ai&&<p>Generation sends your question and schema to OpenAI. Review the SQL before running.</p>}</section>
  <section className="box"><div className="row"><Terminal/> SQL editor <button disabled={busy||!sql.trim()} onClick={()=>execute(sql)}><Play/> Run query</button></div>
@@ -134,6 +136,6 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  <div className="scroll">{chart&&bars?<><small>{result.columns[1]} by {result.columns[0]}</small>
  <div className="bars">{result.rows.map(([key,n],i)=><div key={i}><b>{Number(n).toLocaleString()}</b><i style={{height:145*Number(n)/max}}/>{String(key)}</div>)}</div></>:
  <table><thead><tr>{result.columns.map((c,i)=><th key={i}>{c}</th>)}</tr></thead><tbody>{result.rows.map((r,i)=><tr key={i}>{r.map((x,j)=><td key={j}>{x??'NULL'}</td>)}</tr>)}</tbody></table>}</div></section>}
- </article></main>
+ </>}</article></main>
 }
 createRoot(document.getElementById('root')!).render(<App/>)

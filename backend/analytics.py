@@ -1,0 +1,224 @@
+from collections import Counter
+from datetime import datetime, timezone
+from statistics import mean, median, stdev, variance, quantiles
+import json
+import re
+from typing import Literal
+
+from fastapi import Depends, HTTPException
+from pydantic import BaseModel, Field
+
+
+def blank(x):
+    return x is None or not str(x).strip()
+
+
+def numbers(values):
+    if not values or not all(re.fullmatch(r"[+-]?(?:0|[1-9]\d{0,13})(?:\.\d{1,12})?", str(x).strip()) for x in values):
+        return []
+    return list(map(float, values))
+
+
+def describe(name, values):
+    present = [v for v in values if not blank(v)]
+    counts = Counter(present)
+    nums = numbers(present)
+    missing = len(values)-len(present)
+    result = dict(name=name, missing=missing, distinct=len(counts),
+                  complete=round(100*len(present)/len(values), 2),
+                  candidate_key=bool(values and len(counts)==len(values)),
+                  frequent=counts.most_common(5), type="Text" if present else "Empty")
+    if nums:
+        q1, _, q3 = quantiles(nums, method="inclusive") if len(nums)>1 else nums*3
+        fence = 1.5*(q3-q1)
+        result.update(type="Integer" if all(x.is_integer() for x in nums) else "Decimal",
+                      minimum=min(nums), maximum=max(nums), mean=mean(nums), median=median(nums),
+                      q1=q1, q3=q3, zeros=nums.count(0), negatives=sum(x<0 for x in nums),
+                      deviation=stdev(nums) if len(nums)>1 else None,
+                      variance=variance(nums) if len(nums)>1 else None,
+                      outliers=sum(x<q1-fence or x>q3+fence for x in nums))
+    elif present:
+        result.update(shortest=min(len(str(x)) for x in present), longest=max(len(str(x)) for x in present))
+        if all(str(x).lower() in ("true","false") for x in present):
+            result["type"]="Boolean"
+        else:
+            try:
+                dates=[datetime.fromisoformat(str(x)) for x in present]
+                result.update(type="Date" if all(len(str(x))==10 for x in present) else "DateTime",
+                              minimum=min(dates).isoformat(), maximum=max(dates).isoformat())
+            except (ValueError, TypeError):
+                pass
+    return result
+
+
+def profile(cols, rows):
+    if not rows:
+        raise HTTPException(422, "No rows remain. Change the cleaning rule.")
+    fields=[describe(k, v) for k,v in zip(cols,zip(*rows))]
+    missing=sum(f["missing"] for f in fields)
+    duplicates=len(rows)-len(set(rows))
+    completeness=100*(1-missing/(len(rows)*len(cols)))
+    uniqueness=100*(1-duplicates/len(rows))
+    return dict(rows=len(rows), columns=fields, missing=missing, duplicates=duplicates,
+                completeness=round(completeness,2), uniqueness=round(uniqueness,2),
+                score=round((completeness+uniqueness)/2,2), sample=rows[:8])
+
+
+class Rule(BaseModel):
+    op: Literal["trim","lower","upper","remove blanks","fill","mean","median","mode","forward","backward","deduplicate"]
+    field: str
+    value: str = Field(default="", max_length=256)
+    output: str | None = Field(default=None, pattern="^[a-z][a-z0-9_]{0,31}$")
+
+
+def transform(cols, rows, rule):
+    if rule.field not in cols:
+        raise HTTPException(400,"Select a column.")
+    idx=cols.index(rule.field)
+    if rule.op=="deduplicate":
+        return list(dict.fromkeys(rows))
+    if rule.op=="remove blanks":
+        return [r for r in rows if not blank(r[idx])]
+    fill=rule.value
+    values=[r[idx] for r in rows if not blank(r[idx])]
+    if rule.op=="fill" and blank(fill):
+        raise HTTPException(400,"Supply a replacement value.")
+    if rule.op in ("mean","median"):
+        nums=numbers(values)
+        if not nums:
+            raise HTTPException(400,"Use a numeric column with at least one value.")
+        fill=(mean if rule.op=="mean" else median)(nums)
+    if rule.op=="mode":
+        common=Counter(values).most_common(2)
+        if not common or len(common)>1 and common[0][1]==common[1][1]:
+            raise HTTPException(400,"No unique mode. Choose a replacement.")
+        fill=common[0][0]
+    out=[]
+    previous=None
+    for row in reversed(rows) if rule.op=="backward" else rows:
+        x=row[idx]
+        if rule.op in ("trim","upper","lower") and isinstance(x,str):
+            x={"trim":str.strip,"upper":str.upper,"lower":str.lower}[rule.op](x)
+        elif blank(x):
+            if rule.op in ("forward","backward") and previous is not None:
+                x=previous
+            elif rule.op in ("fill","mean","median","mode"):
+                x=fill
+        if not blank(x):
+            previous=x
+        out.append(row[:idx]+(x,)+row[idx+1:])
+    return out[::-1] if rule.op=="backward" else out
+
+
+class Brief(BaseModel):
+    name: str = Field(min_length=1,max_length=80)
+    industry: str = Field(max_length=120)
+    objective: str = Field(max_length=1000)
+    questions: str = Field(max_length=1000)
+    metric: str = Field(max_length=120)
+    target: float | None = Field(default=None,allow_inf_nan=False)
+
+
+def install(app, workspace, schema):
+    def read(c, table):
+        cols=schema(c).get(table)
+        if not cols or table.startswith("_"):
+            raise HTTPException(404,"Unknown dataset.")
+        return cols,c.execute(f'SELECT * FROM "{table}"').fetchall()
+
+    def metadata(c):
+        c.execute("CREATE TABLE IF NOT EXISTS _studio(kind TEXT,name TEXT,body TEXT,PRIMARY KEY(kind,name))")
+
+    @app.get("/api/projects")
+    def projects(c=Depends(workspace)):
+        metadata(c)
+        return [json.loads(body) for body, in c.execute("SELECT body FROM _studio WHERE kind='brief' ORDER BY name")]
+
+    @app.post("/api/projects")
+    def save(brief:Brief,c=Depends(workspace)):
+        with c:
+            metadata(c)
+            c.execute("INSERT OR REPLACE INTO _studio VALUES('brief',?,?)",(brief.name,brief.model_dump_json()))
+        return brief
+
+    @app.get("/api/profile/{table}")
+    def report(table:str,c=Depends(workspace)):
+        cols,rows=read(c,table)
+        metadata(c)
+        history=[]
+        source=table
+        while True:
+            record=c.execute("SELECT body FROM _studio WHERE kind='version' AND name=?",(source,)).fetchone()
+            if not record:
+                break
+            step=json.loads(record[0])
+            history.append(step)
+            source=step["source"]
+        return dict(**profile(cols,rows), history=history, source=table, generated=datetime.now(timezone.utc))
+
+    @app.post("/api/prepare/{table}")
+    def prepare(table:str,rule:Rule,c=Depends(workspace)):
+        cols,rows=read(c,table)
+        new=transform(cols,rows,rule)
+        affected=len(rows)-len(new) or sum(a!=b for a,b in zip(rows,new))
+        result=dict(**profile(cols,new),affected=affected)
+        if rule.output:
+            with c:
+                c.execute("BEGIN IMMEDIATE")
+                metadata(c)
+                tables=schema(c)
+                if not affected or rule.output in tables or rule.output.startswith("sqlite_") or len(tables)>=20:
+                    raise HTTPException(409,"Use a fresh table name, ensure changes exist and check capacity.")
+                fields=",".join(f'"{x}"' for x in cols)
+                c.execute(f'CREATE TABLE "{rule.output}" ({fields})')
+                c.executemany(f'INSERT INTO "{rule.output}" VALUES ({",".join("?" for _ in cols)})',new)
+                entry=dict(source=table,rule=rule.model_dump(),affected=affected,created=datetime.now(timezone.utc).isoformat())
+                c.execute("INSERT INTO _studio VALUES('version',?,?)",(rule.output,json.dumps(entry)))
+        return result
+
+
+    @app.get("/api/metric/{table}")
+    def metric(table:str, field:str, group:str, method:Literal["sum","average","count","distinct"],
+               c=Depends(workspace)):
+        cols,rows=read(c,table)
+        if field not in cols or group not in cols:
+            raise HTTPException(400,"Unknown field.")
+        buckets={}
+        absent=0
+        for row in rows:
+            key=row[cols.index(group)]
+            x=row[cols.index(field)]
+            if blank(x):
+                absent+=1
+                continue
+            buckets.setdefault(str(key) if not blank(key) else None,[]).append(x)
+        if not buckets or len(buckets)>100:
+            raise HTTPException(400,"Choose a populated measure and a dimension with up to 100 groups.")
+        def calc(items):
+            if method=="count":
+                return len(items)
+            if method=="distinct":
+                return len(set(items))
+            nums=numbers(items)
+            if not nums:
+                raise HTTPException(400,"Measure contains non-numeric values or unsupported precision.")
+            return sum(nums) if method=="sum" else mean(nums)
+        return dict(total=calc([x for items in buckets.values() for x in items]),
+                    groups=[[k,calc(v)] for k,v in buckets.items()],excluded=absent)
+
+    @app.get("/api/relationship/{table}")
+    def relationship(table:str, field:str, other:str, key:str, c=Depends(workspace)):
+        def keys(source, column):
+            cols, rows=read(c,source)
+            if column not in cols:
+                raise HTTPException(400,"Unknown join key.")
+            counts=Counter(str(row[cols.index(column)]) for row in rows if not blank(row[cols.index(column)]))
+            return counts,len(rows)
+        left,n=keys(table,field)
+        right,m=keys(other,key)
+        inner=sum(freq*right[k] for k,freq in left.items())
+        missed=n-sum(freq for k,freq in left.items() if k in right)
+        extra=inner-(n-missed)
+        return dict(left=n,right=m,inner=inner,unmatched=missed,extra=extra,
+                    cardinality=("many" if max(left.values(),default=0)>1 else "one")+" to "+
+                                ("many" if max(right.values(),default=0)>1 else "one"))
