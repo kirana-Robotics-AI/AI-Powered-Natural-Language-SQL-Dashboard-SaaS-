@@ -21,42 +21,93 @@ def numbers(values):
     return list(map(float, values))
 
 
-def describe(name, values):
+class TypeChoice(BaseModel):
+    column: str
+    kind: Literal["Auto","Text","Identifier","Geographic","Category","Boolean","Date","DateTime",
+                  "Integer","Decimal","Currency","Percentage"]
+
+
+def classify(name, values, choice):
+    text=[str(x).strip() for x in values]
+    if not text:
+        return "Empty", [], {}
+    key=name.lower()
+    if choice in ("Text","Identifier","Geographic","Category"):
+        return choice, [], {}
+    if choice=="Auto":
+        if re.search(r"(^|_)(id|sku|uuid|code|zip|postcode|postal|phone|barcode)(_|$)",key):
+            return "Identifier", [], {}
+        if re.search(r"(^|_)(city|country|state|region|latitude|longitude|lat|lng|province)$",key):
+            return "Geographic", [], {}
+    if choice in ("Auto","Boolean") and set(x.lower() for x in text)<= {"true","false","yes","no"}:
+        return "Boolean", [], {}
+    if choice in ("Auto","Date","DateTime"):
+        for pattern in ("%Y-%m-%d","%Y/%m/%d","%d-%m-%Y","%d/%m/%Y","%m/%d/%Y"):
+            if choice=="DateTime" or len(text[0])>10:
+                break
+            if choice=="Auto" and pattern.startswith(("%d","%m")) and all(
+                    re.fullmatch(r"\d{1,2}[-/]\d{1,2}[-/]\d{4}",x) and
+                    max(map(int,re.split("[-/]",x)[:2]))<=12 for x in text):
+                break
+            try:
+                dates=[datetime.strptime(x,pattern).date() for x in text]
+                return "Date", [], dict(minimum=min(dates).isoformat(),maximum=max(dates).isoformat(),format=pattern)
+            except ValueError:
+                continue
+        if choice!="Date" and all(re.match(r"^\d{4}-\d\d-\d\d[T ]",x) for x in text):
+            try:
+                dates=[datetime.fromisoformat(x) for x in text]
+                return "DateTime", [], dict(minimum=min(dates).isoformat(),maximum=max(dates).isoformat())
+            except (ValueError,TypeError):
+                pass
+    if choice in ("Auto","Percentage") and all(x.endswith("%") for x in text):
+        nums=numbers([x[:-1] for x in text])
+        if nums:
+            return "Percentage", nums, {"unit":"percentage points"}
+    if choice in ("Auto","Currency"):
+        matches=[re.fullmatch(r"(₹|€|£|\$|INR|USD|GBP|EUR)\s*([+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)",x,re.I) for x in text]
+        if all(matches) and len({m[1].upper() for m in matches})==1:
+            nums=numbers([m[2].replace(",","") for m in matches])
+            if nums:
+                return "Currency", nums, {"unit":matches[0][1].upper()}
+    nums=numbers(text)
+    if nums and choice in ("Auto","Decimal","Integer"):
+        kind="Decimal" if any("." in x for x in text) else "Integer"
+        if choice!="Integer" or all(x.is_integer() for x in nums):
+            return kind if choice=="Auto" else choice,nums,{}
+    if choice!="Auto":
+        return choice,[],{"warning":"Values do not match this format. Numeric statistics withheld."}
+    if len(text)>=4 and len(set(text))<=min(30,len(text)//2) and all(x.isalpha() for x in text):
+        return "Category",[],{}
+    return "Text",[],{}
+
+
+def describe(name, values, choice="Auto"):
     present = [v for v in values if not blank(v)]
     counts = Counter(present)
-    nums = numbers(present)
+    kind,nums,extra = classify(name,present,choice)
     missing = len(values)-len(present)
     result = dict(name=name, missing=missing, distinct=len(counts),
                   complete=round(100*len(present)/len(values), 2),
                   candidate_key=bool(values and len(counts)==len(values)),
-                  frequent=counts.most_common(5), type="Text" if present else "Empty")
+                  frequent=counts.most_common(5), type=kind, choice=choice, **extra)
     if nums:
         q1, _, q3 = quantiles(nums, method="inclusive") if len(nums)>1 else nums*3
         fence = 1.5*(q3-q1)
-        result.update(type="Integer" if all(x.is_integer() for x in nums) else "Decimal",
-                      minimum=min(nums), maximum=max(nums), mean=mean(nums), median=median(nums),
+        result.update(minimum=min(nums), maximum=max(nums), mean=mean(nums), median=median(nums),
                       q1=q1, q3=q3, zeros=nums.count(0), negatives=sum(x<0 for x in nums),
                       deviation=stdev(nums) if len(nums)>1 else None,
                       variance=variance(nums) if len(nums)>1 else None,
                       outliers=sum(x<q1-fence or x>q3+fence for x in nums))
     elif present:
         result.update(shortest=min(len(str(x)) for x in present), longest=max(len(str(x)) for x in present))
-        if all(str(x).lower() in ("true","false") for x in present):
-            result["type"]="Boolean"
-        else:
-            try:
-                dates=[datetime.fromisoformat(str(x)) for x in present]
-                result.update(type="Date" if all(len(str(x))==10 for x in present) else "DateTime",
-                              minimum=min(dates).isoformat(), maximum=max(dates).isoformat())
-            except (ValueError, TypeError):
-                pass
     return result
 
 
-def profile(cols, rows):
+def profile(cols, rows, overrides=None):
     if not rows:
         raise HTTPException(422, "No rows remain. Change the cleaning rule.")
-    fields=[describe(k, v) for k,v in zip(cols,zip(*rows))]
+    fields=[describe(k, v, (overrides or {}).get(k,"Auto")) for k,v in zip(cols,zip(*rows))]
     missing=sum(f["missing"] for f in fields)
     duplicates=len(rows)-len(set(rows))
     completeness=100*(1-missing/(len(rows)*len(cols)))
@@ -147,6 +198,25 @@ def install(app, workspace, schema):
             c.execute("INSERT OR REPLACE INTO _studio VALUES('brief',?,?)",(brief.name,brief.model_dump_json()))
         return brief
 
+    def overrides(c,table):
+        metadata(c)
+        row=c.execute("SELECT body FROM _studio WHERE kind='types' AND name=?",(table,)).fetchone()
+        return json.loads(row[0]) if row else {}
+
+    @app.post("/api/types/{table}")
+    def correct(table:str, change:TypeChoice, c=Depends(workspace)):
+        with c:
+            c.execute("BEGIN IMMEDIATE")
+            if change.column not in schema(c).get(table,[]):
+                raise HTTPException(404,"Unknown dataset or column.")
+            choices=overrides(c,table)
+            if change.kind=="Auto":
+                choices.pop(change.column,None)
+            else:
+                choices[change.column]=change.kind
+            c.execute("INSERT OR REPLACE INTO _studio VALUES('types',?,?)",(table,json.dumps(choices)))
+        return choices
+
     @app.get("/api/profile/{table}")
     def report(table:str,c=Depends(workspace)):
         cols=schema(c).get(table)
@@ -172,7 +242,7 @@ def install(app, workspace, schema):
             step=json.loads(record[0])
             history.append(step)
             source=step["source"]
-        return dict(**profile(cols,rows), total=total, history=history, source=table, generated=datetime.now(timezone.utc))
+        return dict(**profile(cols,rows,overrides(c,table)), total=total, history=history, source=table, generated=datetime.now(timezone.utc))
 
     @app.post("/api/prepare/{table}")
     def prepare(table:str,rule:Rule,c=Depends(workspace)):

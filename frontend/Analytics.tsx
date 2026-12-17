@@ -1,7 +1,7 @@
 import {useState,useEffect} from 'react'
 import './analytics.css'
 
-type Field={name:string,type:string,missing:number,complete:number,distinct:number,candidate_key:boolean,frequent:[string,number][],mean?:number,median?:number,outliers?:number}
+type Field={choice:string,unit?:string,warning?:string,name:string,type:string,missing:number,complete:number,distinct:number,candidate_key:boolean,frequent:[string,number][],mean?:number,median?:number,outliers?:number}
 type Report={total:number,columns:Field[],rows:number,duplicates:number,missing:number,score:number,completeness:number,uniqueness:number,sample:unknown[][],history:unknown[],affected:number}
 type Metric={groups:[string|null,number][],total:number,excluded:number}
 const empty={name:'',industry:'',objective:'',questions:'',metric:'',target:null as number|null}
@@ -61,8 +61,21 @@ export function Analytics({api,tables,refresh,initialSource}:Props & {initialSou
  <details open><summary>Source preview · first 8 rows</summary><Sample data={report}/></details></section>
  <section className="box"><h3>Dataset profile</h3>
  <p>Quality averages completeness ({report.completeness}%) and unique rows ({report.uniqueness}%). Accuracy is unverified. Repeated rows may be legitimate.</p>
- <div className="scroll"><table><thead><tr>{choicesText(['Column','Inferred type','Complete','Missing','Distinct','Mean','Median','IQR flags'])}</tr></thead>
- <tbody>{report.columns.map(f=><tr key={f.name}><td>{f.name}{f.candidate_key?' · unique':''}</td><td>{f.type}</td><td><meter max={100} value={f.complete}/> {f.complete}%</td><td>{f.missing}</td><td>{f.distinct}</td><td>{f.mean==null?'—':fmt(f.mean)}</td><td>{f.median??'—'}</td><td>{f.outliers??'—'}</td></tr>)}</tbody></table></div>
+ <p>Change a type to update this profile only. Auto restores detection. Currency uses the displayed unit and percentages use percentage points. Raw values, SQL and metric calculations stay unchanged.</p>
+ <div className="scroll"><table><thead><tr>{choicesText(['Column','Profile type','Complete','Missing','Distinct','Mean','Median','IQR flags'])}</tr></thead>
+ <tbody>{report.columns.map(f=><tr key={f.name}><td>{f.name}{f.candidate_key?' · unique':''}</td><td>
+ <select aria-label={'Profile type for '+f.name} value={f.choice} onChange={e=>{
+ const kind=e.target.value
+ void run(async()=>{
+ await api('types/'+source,{column:f.name,kind})
+ set(await api('profile/'+source))
+ review(undefined)
+ })
+ }}>
+ <option value="Auto">Auto ({f.choice==='Auto'?f.type:'detect'})</option>
+ {choices(['Text','Identifier','Category','Geographic','Integer','Decimal','Percentage','Currency','Boolean','Date','DateTime'])}
+ </select> {f.unit}
+ {f.warning&&<p role="alert">{f.warning}</p>}</td><td><meter max={100} value={f.complete}/> {f.complete}%</td><td>{f.missing}</td><td>{f.distinct}</td><td>{f.mean==null?'—':fmt(f.mean)}</td><td>{f.median??'—'}</td><td>{f.outliers??'—'}</td></tr>)}</tbody></table></div>
 
  {!!report.history.length&&<details><summary>Version history</summary><pre>{JSON.stringify(report.history,null,2)}</pre></details>}</section>
  <section className="box"><div className="tools"><label>Analysis column<select value={field} onChange={e=>{pick(e.target.value);review(undefined);measure(undefined)}}>{choices(tables[source])}</select></label>

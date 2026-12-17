@@ -48,6 +48,7 @@ def register_catalog(app, workspace, user, schema, revision, parquet):
                 c.execute(f'ALTER TABLE "{old}" RENAME TO "{new}"')
                 if imports(c):
                     c.execute("UPDATE _imports SET name=? WHERE name=?", (new,old))
+                c.execute("UPDATE _studio SET name=? WHERE kind='types' AND name=?", (new,old))
                 for key,raw in c.execute("SELECT name,body FROM _studio WHERE kind='version'").fetchall():
                     entry = json.loads(raw)
                     if entry["source"] == old:

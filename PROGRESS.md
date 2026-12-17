@@ -21,3 +21,5 @@ P1-01 · High · Upload reliability. Reviewed partial failure handling. Valid se
 P1-02 · High · Confirmed single and bulk removal, account isolation and stale revision checks. See git log -1 -- backend/api.py. Browser confirmation untested.
 
 P1-03 · High · Catalog, storage, rename and export. Session isolation tested. See git log -1 -- backend/catalog.py. Browser check pending.
+
+P1-04 · High · Profile type inference and account-scoped metadata corrections. Tests passed. See git log -1 -- backend/analytics.py. Browser check pending.

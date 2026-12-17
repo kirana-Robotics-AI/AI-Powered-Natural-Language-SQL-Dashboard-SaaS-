@@ -34,3 +34,5 @@ APP-05 · Browser batches up to 2 GB, one request per CSV. Server enforces 500 M
 Remove deletes one saved dataset. Clear all permanently removes all listed datasets for this account across project briefs. Both reset tab history and queued files. Clear list only cancels pending selections.
 
 Manage datasets lists stored tables and sizes. Select a name for analytics. Renaming updates version links but requires manual SQL edits. Export CSV streams current headers and data. Stored uses the Parquet modification time.
+
+P1-04 · Analytics → Dataset profile → Profile type. Select Auto to reset. Profile overrides are per dataset. Ambiguous slash dates remain text automatically. Manual Date tries day first. Geographic labels use column names and do not verify locations. Percentages are percentage points.

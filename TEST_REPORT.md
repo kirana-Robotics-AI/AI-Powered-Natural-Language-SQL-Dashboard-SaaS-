@@ -23,3 +23,5 @@ P1-02 · Build and six API tests passed, opt-in benchmark skipped. Temporary dat
 P1-03 · Seven API tests passed, opt-in benchmark skipped. Verified rename conflict, lineage, profile, SQL, CSV and separate account access. React build passed.
 
 P1-03a · Browser reproduced blocked mixed-case filename. Verified a synthetic 36-character table name after reload. Seven API tests and import selection passed. Large benchmark skipped.
+
+P1-04 · Eight tests passed and Vite build passed. Opt-in benchmark skipped. Covered date ambiguity, mixed currencies, identifiers, profile overrides, renames and reset.

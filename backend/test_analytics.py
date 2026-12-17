@@ -14,7 +14,7 @@ def test_analysis(tmp_path,monkeypatch):
         assert client.post("/api/import/raw",content="id,price\n001,2\n002,\n003,4\n003,4").is_success
         report=client.get("/api/profile/raw").json()
         assert (report["score"],report["duplicates"],report["missing"])==(81.25,1,1)
-        assert report["columns"][0]["type"]=="Text"
+        assert report["columns"][0]["type"]=="Identifier"
         rule=dict(op="median",field="price")
         preview=client.post("/api/prepare/raw",json=rule).json()
         assert preview["affected"]==1 and preview["missing"]==0
@@ -37,3 +37,35 @@ def test_analysis(tmp_path,monkeypatch):
             assert client.post("/api/import/"+name,content=body).is_success
         join=client.get("/api/relationship/a?field=k&other=b&key=k").json()
         assert join["unmatched"]==join["extra"]==1 and join["inner"]==2
+
+
+def test_profile_types(tmp_path, monkeypatch):
+    from .analytics import describe
+    for name,values,expected in [
+        ("zip_code",["01234","45678"],"Identifier"),
+        ("customer_city",["Delhi","Mumbai"],"Geographic"),
+        ("price",["₹1,200.00","₹200"],"Currency"),
+        ("price",["$20","€10"],"Text"),
+        ("change",["10%","-2%"],"Percentage"),
+        ("day",["31/01/2026","02/03/2026"],"Date"),
+        ("day",["01/02/2026"],"Text"),
+        ("day",["31/02/2026"],"Text"),
+        ("time",["2026-12-17T08:15:00"],"DateTime"),
+        ("active",["yes","NO"],"Boolean"),
+        ("group",["red","blue"]*4,"Category"),
+    ]:
+        assert describe(name,values)["type"] == expected
+    assert describe("rate",["10%","-2%"])["mean"]==4
+    assert describe("price",["₹1,200.00","₹200"])["mean"]==700
+    assert describe("code",["not numeric"],"Integer")["warning"]
+    monkeypatch.setattr(api,"data",tmp_path)
+    with TestClient(api.app,headers={"x-studio":"1"}) as client:
+        client.post("/api/auth/register",json={"username":"types","password":"local-testing"})
+        client.post("/api/import/items",content="qty,id\n4,001\n6,002")
+        assert client.post("/api/types/items",json={"column":"qty","kind":"Identifier"}).is_success
+        token=client.get("/api/workspace").json()["revision"]
+        assert client.post("/api/datasets/rename",json={"source":"items","name":"goods","revision":token}).is_success
+        report=client.get("/api/profile/goods").json()
+        assert "mean" not in report["columns"][0] and report["sample"][0][1]=="001"
+        assert client.post("/api/types/goods",json={"column":"qty","kind":"Auto"}).is_success
+        assert client.get("/api/profile/goods").json()["columns"][0]["mean"]==5
