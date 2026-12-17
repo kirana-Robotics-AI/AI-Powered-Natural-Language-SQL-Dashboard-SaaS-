@@ -31,3 +31,5 @@ SQL-01 · High · Numeric regression fixed. Need actual failing question to conf
 ETL-01 · High · Processing gate and Olist integration. Original files preserved. See git log -1 -- backend/processing.py.
 
 P2-01 · High · Navigation and processing gate verified using temporary data. Scope includes frontend and backend/browser_check.py. See git log -1 -- frontend/browser-check.mjs.
+
+P2-02 · Dashboard implemented and tested. Uses account API results, local session history and sampled quality indicators. See git log -1 -- frontend/Dashboard.tsx.

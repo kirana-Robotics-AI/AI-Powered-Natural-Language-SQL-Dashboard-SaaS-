@@ -31,3 +31,5 @@ SQL-02 · Added local question templates, schema-based counts and Olist calculat
 ETL-01 · Profile CSV before commit, build and validate Olist item table before SQL, recognize long decimal exports.
 
 P2-01 · Dedicated workspace navigation, file drop area and isolated Edge workflow.
+
+P2-02 · Analytics dashboard with dataset quality, recent files, session queries and Olist KPIs.

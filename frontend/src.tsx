@@ -1,5 +1,6 @@
 import {collect,validate} from './imports'
 import {Analytics} from './Analytics'
+import {Dashboard} from './Dashboard'
 import {createRoot} from 'react-dom/client'
 import {useEffect,useState} from 'react'
 import {Database, Layers3, Play, Sparkles, LogOut, Upload, Table2, ChartColumn, ArrowRight, History, Terminal} from 'lucide-react'
@@ -43,7 +44,7 @@ function App(){
 
 function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=>Promise<void>,refresh:()=>Promise<void>,busy:boolean}){
  const [sql,edit]=useState(''),[question,ask]=useState(''),[result,show]=useState<Result>(),[chart,plot]=useState(true),[history,save]=useState<string[]>([])
- const [panel,navigate]=useState(Object.keys(space.tables).length?'Analytics':'Import data')
+ const [panel,navigate]=useState('Dashboard')
  const analysis=panel==='Analytics'
  function go(page:string){navigate(page);setCatalog(undefined);window.scrollTo(0,0)}
  const master=Object.keys(space.tables).reverse().find(t=>['order_id','order_item_id','total_value','review_score'].every(f=>space.tables[t].includes(f)))
@@ -169,6 +170,7 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  const max=Math.max(1,...(result?.rows.map(row=>Number(row[1]))||[]))
  return <main className="workspace"><aside><Brand/><small><Database/> SQLITE · LOCAL</small>
  <nav className="panelNav" aria-label="Workspace">
+ <button aria-current={panel==='Dashboard'?'page':undefined} disabled={busy} onClick={()=>go('Dashboard')}><Layers3/> Dashboard</button>
  <button aria-current={panel==='Import data'?'page':undefined} disabled={busy} onClick={()=>go('Import data')}><Upload/> Import data {pending.length||''}</button>
  <button aria-current={catalog?'page':undefined} disabled={busy} onClick={openCatalog}><Database/> Manage datasets</button>
  <button aria-current={analysis?'page':undefined} disabled={busy||!datasets.length} onClick={()=>go('Analytics')}><ChartColumn/> Analytics</button>
@@ -184,6 +186,7 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  <button className="logout" disabled={busy} onClick={()=>run(async()=>{await api('logout',{});await refresh()})}><LogOut/> Sign out · {space.name}</button></aside>
  <article><div className="trail"><small>WORKSPACE &nbsp; / &nbsp; {panel.toUpperCase()}</small><span>{datasets.length} / {space.capacity} datasets</span></div>
  <h1>{panel}</h1>
+ {panel==='Dashboard'&&<Dashboard api={api} tables={space.tables} initial={master||source||datasets[0]} inspect={inspect} upload={()=>go('Import data')} manage={openCatalog} history={history}/>}
  {panel==='Import data'&&<section className="dropZone" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!busy)selectFiles(Array.from(e.dataTransfer.files))}}>
  <Upload/><h2>Drop CSV files here</h2>
  <p>Choose individual files or a folder with subfolders. Review table names before processing.</p>
@@ -234,7 +237,7 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  {pending.length>0&&<button disabled={busy||oversized||ready.length>capacity||!ready.length} onClick={importFiles}>Import &amp; process {ready.length} {ready.length===1?'file':'files'}</button>}
  </section>}
  {panel==="Import data"&&Object.keys(summaries).length>0&&<section className="box"><h3>Import analysis</h3>{Object.entries(summaries).map(([key,label])=><button key={key} className="plain" onClick={()=>inspect(key)}>{key} · {label}</button>)}</section>}
- {(!datasets.length||catalog||panel==='Import data')?null:analysis?<Analytics key={space.tables[source]?source:Object.keys(space.tables)[0]} {...{api,tables:space.tables,refresh,initialSource:space.tables[source]?source:Object.keys(space.tables)[0]}}/>:<><section className="box"><label>Dataset for counts <select value={source} onChange={e=>{select(e.target.value);change('')}}>{datasets.map(t=><option key={t}>{t}</option>)}</select></label>
+ {(!datasets.length||catalog||panel==='Dashboard'||panel==='Import data')?null:analysis?<Analytics key={space.tables[source]?source:Object.keys(space.tables)[0]} {...{api,tables:space.tables,refresh,initialSource:space.tables[source]?source:Object.keys(space.tables)[0]}}/>:<><section className="box"><label>Dataset for counts <select value={source} onChange={e=>{select(e.target.value);change('')}}>{datasets.map(t=><option key={t}>{t}</option>)}</select></label>
  {datasets.includes('olist_order_items_dataset')&&<p>Olist shortcuts use orders with items, prices including freight and first reviews weighted by item count.</p>}
  <div className="row"><Sparkles/><input aria-label="Question" placeholder="How many rows?" value={question} disabled={busy} onChange={e=>{ask(e.target.value);show(undefined)}}/>
  <button disabled={busy||!question.trim()} onClick={()=>run(async()=>{change('');change(await api('generate',{text:question,selected:source}))})}>Generate SQL</button></div>
