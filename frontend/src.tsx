@@ -50,16 +50,23 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  const [catalog,setCatalog]=useState<{storage:number,items:{name:string,columns:number,rows:number,original:number|null,parquet:number|null,stored:string|null}[]}>()
  const [filter,search]=useState('')
  const [editing,rename]=useState(''),[newName,typeName]=useState('')
+ const [notice,notify]=useState('')
+ const base=newName.trim().replace(/\.csv$/i,'').toLowerCase().replace(/[^a-z0-9_]+/g,'_').replace(/^_+|_+$/g,'')
+ const target=/^\d/.test(base)?'data_'+base:base
+ const problem=!target?'Enter a name containing letters or digits.':target.length>63?'Shorten the name to 63 characters.':target.startsWith('sqlite_')?'The sqlite_ prefix is reserved.':target===editing?'Choose a different name.':datasets.includes(target)?'That name is already in use.':''
  const bytes=(n:number|null)=>n==null?'—':n<1000?n+' B':n<1000000?(n/1000).toFixed(1)+' KB':(n/1000000).toFixed(2)+' MB'
  function openCatalog(){
-  void run(async()=>{setCatalog(await api('datasets'));search('');rename('')})
+  void run(async()=>{await refresh();setCatalog(await api('datasets'));search('');rename('');notify('')})
  }
  function submitRename(){
   void run(async()=>{
-   await api('datasets/rename',{source:editing,name:newName,revision:space.revision})
+   if(problem)return
+   await api('datasets/rename',{source:editing,name:target,revision:space.revision})
+   search('');notify('Renamed '+editing+' to '+target+'.')
+   rename('');setCatalog(undefined)
    await refresh()
-   save([]);record({});inspect(newName)
-   rename('');setCatalog(await api('datasets'))
+   save([]);record({});inspect(target)
+   setCatalog(await api('datasets'))
   })
  }
  function removeDataset(single?:string){
@@ -160,9 +167,11 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  <p>{catalog.items.length} datasets · {bytes(catalog.storage)} allocated across SQLite and active Parquet files</p>
  <input type="search" placeholder="Search datasets" aria-label="Search datasets" value={filter} onChange={e=>search(e.target.value)}/>
  {editing&&<form style={{width:'100%',marginTop:15}} onSubmit={e=>{e.preventDefault();submitRename()}}>
- <label>Rename {editing}<input autoFocus required pattern="[a-z][a-z0-9_]{0,31}" maxLength={32} value={newName} onChange={e=>typeName(e.target.value)}/></label>
- <p>Start with a lowercase letter. Use lowercase letters, numbers and underscores. Update any saved SQL manually. Renaming resets this tab’s query history.</p>
- <button disabled={busy||newName===editing}>Save name</button><button type="button" className="plain" onClick={()=>rename('')}>Cancel</button></form>}
+ <label>Rename {editing}<input autoFocus required value={newName} onFocus={e=>e.target.select()} onChange={e=>typeName(e.target.value)}/></label>
+ <p aria-live="polite">SQL table name · <b>{target||'—'}</b> {problem}</p>
+ <p>Your original CSV stays unchanged. Update saved SQL manually. This clears this tab’s query history.</p>
+ <button disabled={busy||!!problem}>Save name</button><button type="button" className="plain" onClick={()=>rename('')}>Cancel</button></form>}
+ {!editing&&notice&&<p role="status">{notice}</p>}
  <div className="scroll"><table><thead><tr>{['Dataset','Rows','Columns','CSV size','Parquet','Stored','Actions'].map(x=><th key={x}>{x}</th>)}</tr></thead>
  <tbody>{catalog.items.filter(x=>x.name.includes(filter.trim().toLowerCase())).map(x=><tr key={x.name}>
  <td><button className="plain" onClick={()=>{setCatalog(undefined);inspect(x.name)}}>{x.name}</button></td>
@@ -177,7 +186,7 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  <p>One table per file. Up to 500 MB per CSV. Use Add CSV files to include more.</p>
  {batch.map((item,index)=><div className="fileRow" key={index}>
  <span>{item.file.webkitRelativePath||item.file.name} · {Math.ceil(item.file.size/1000)} KB</span>
- <input aria-label={'Table name for '+item.file.name} value={item.name} maxLength={32} disabled={busy||item.rows!==undefined}
+ <input aria-label={'Table name for '+item.file.name} value={item.name} maxLength={63} disabled={busy||item.rows!==undefined}
  onChange={e=>queue(batch.map(x=>x===item?{...x,name:e.target.value,error:undefined}:x))}/>
  {item.rows!==undefined?<button className="plain" disabled={busy} onClick={()=>{plot(false);const text='SELECT * FROM "'+item.name+'" LIMIT 50';change(text);execute(text)}}>{item.rows} imported · Preview</button>:
  <button className="plain" disabled={busy} onClick={()=>queue(batch.filter(x=>x!==item))}>Remove</button>}
@@ -190,7 +199,7 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  {pending.length>0&&<button disabled={busy||oversized||ready.length>capacity||!ready.length} onClick={importFiles}>Import &amp; analyze {ready.length} {ready.length===1?'file':'files'}</button>}
  </section>}
  {analysis&&Object.keys(summaries).length>0&&<section className="box"><h3>Import analysis</h3>{Object.entries(summaries).map(([key,label])=><button key={key} className="plain" onClick={()=>inspect(key)}>{key} · {label}</button>)}</section>}
- {!Object.keys(space.tables).length?<section className="box"><h2>Start with your own data</h2><p>Choose Add CSV folder or Add CSV files. Review the list, then select Import &amp; analyze. Each CSV becomes a separate dataset. Subfolders are included.</p></section>:analysis?<Analytics key={source} {...{api,tables:space.tables,refresh,initialSource:source||Object.keys(space.tables)[0]}}/>:<><section className="box"><div className="row"><Sparkles/><input aria-label="Question" placeholder={space.ai?'Ask a question about your tables':'AI off · set OPENAI_API_KEY to enable'} value={question} disabled={!space.ai} onChange={e=>ask(e.target.value)}/>
+ {!Object.keys(space.tables).length?<section className="box"><h2>Start with your own data</h2><p>Choose Add CSV folder or Add CSV files. Review the list, then select Import &amp; analyze. Each CSV becomes a separate dataset. Subfolders are included.</p></section>:analysis?<Analytics key={space.tables[source]?source:Object.keys(space.tables)[0]} {...{api,tables:space.tables,refresh,initialSource:space.tables[source]?source:Object.keys(space.tables)[0]}}/>:<><section className="box"><div className="row"><Sparkles/><input aria-label="Question" placeholder={space.ai?'Ask a question about your tables':'AI off · set OPENAI_API_KEY to enable'} value={question} disabled={!space.ai} onChange={e=>ask(e.target.value)}/>
  <button disabled={!space.ai||busy||!question.trim()} onClick={()=>run(async()=>change(await api('generate',{text:question})))}>Generate SQL</button></div>
  {space.ai&&<p>Generation sends your question and schema to OpenAI. Review the SQL before running.</p>}</section>
  <section className="box"><div className="row"><Terminal/> SQL editor <button disabled={busy||!sql.trim()} onClick={()=>execute(sql)}><Play/> Run query</button></div>

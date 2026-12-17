@@ -70,7 +70,7 @@ class Rule(BaseModel):
     op: Literal["trim","lower","upper","remove blanks","fill","mean","median","mode","forward","backward","deduplicate"]
     field: str
     value: str = Field(default="", max_length=256)
-    output: str | None = Field(default=None, pattern="^[a-z][a-z0-9_]{0,31}$")
+    output: str | None = Field(default=None, pattern="^[a-z][a-z0-9_]{0,62}$")
 
 
 def transform(cols, rows, rule):

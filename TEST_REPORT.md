@@ -21,3 +21,5 @@ P1-01 · Six backend tests passed with STUDIO_LARGE_TEST=1. Synthetic 500,000,00
 P1-02 · Build and six API tests passed, opt-in benchmark skipped. Temporary data only. Verified stale requests, reimport, cancellation guard and cross-account isolation.
 
 P1-03 · Seven API tests passed, opt-in benchmark skipped. Verified rename conflict, lineage, profile, SQL, CSV and separate account access. React build passed.
+
+P1-03a · Browser reproduced blocked mixed-case filename. Verified a synthetic 36-character table name after reload. Seven API tests and import selection passed. Large benchmark skipped.

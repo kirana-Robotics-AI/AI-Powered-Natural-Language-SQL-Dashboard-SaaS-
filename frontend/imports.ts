@@ -5,10 +5,10 @@ export function collect(files:File[],batch:ImportItem[],existing:string[]){
   const added=files.map(file=>{
    let base=file.name.toLowerCase().replace(/\.csv$/,'').replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'')||'dataset'
    if(!/^[a-z]/.test(base)||base.startsWith('sqlite_'))base='data_'+base
-   let name=base.slice(0,32)
+   let name=base.slice(0,63)
    for(let n=2;used.has(name);n++){
     const suffix='_'+n
-    name=base.slice(0,32-suffix.length)+suffix
+    name=base.slice(0,63-suffix.length)+suffix
    }
    used.add(name)
    return {file,name}
@@ -19,7 +19,7 @@ export function collect(files:File[],batch:ImportItem[],existing:string[]){
   if(item.rows!==undefined)return ''
   if(!item.file.size)return 'Empty file. Add a header and at least one data row.'
   if(item.file.size>500000000)return 'Exceeds 500 MB. Split this CSV into smaller files.'
-  if(!/^[a-z][a-z0-9_]{0,31}$/.test(item.name)||item.name.startsWith('sqlite_'))return 'Use lowercase letters, numbers and underscores. Start with a letter.'
+  if(!/^[a-z][a-z0-9_]{0,62}$/.test(item.name)||item.name.startsWith('sqlite_'))return 'Use lowercase letters, numbers and underscores. Start with a letter.'
   if(Object.hasOwn(tables,item.name)||batch.some(other=>other!==item&&other.name===item.name))return 'Choose a unique table name.'
   return ''
  }

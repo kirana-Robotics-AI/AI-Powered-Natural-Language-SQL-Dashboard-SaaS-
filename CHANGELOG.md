@@ -17,3 +17,5 @@ P1-01 · Skip invalid files with individual reasons in folder review. Added repr
 P1-02 · Added Remove and Clear all to dataset sidebar.
 
 P1-03 · Search, rename, export and inspect workspace datasets.
+
+P1-03a · Preview normalized table names, allow 63 characters and refresh catalog after rename.

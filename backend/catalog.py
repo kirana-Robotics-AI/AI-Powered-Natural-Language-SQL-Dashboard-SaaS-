@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 class Rename(BaseModel):
     source: str
-    name: str = Field(pattern=r"^[a-z][a-z0-9_]{0,31}$")
+    name: str = Field(pattern=r"^[a-z][a-z0-9_]{0,62}$")
     revision: str
 
 

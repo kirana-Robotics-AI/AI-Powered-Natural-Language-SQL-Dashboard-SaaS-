@@ -158,7 +158,7 @@ def remove_datasets(request: Removal, account=Depends(user), c=Depends(workspace
                         c.execute("UPDATE _studio SET body=? WHERE kind='version' AND name=?",
                                   (json.dumps(entry), name))
             for name in names:
-                if not re.fullmatch("[a-z][a-z0-9_]{0,31}", name):
+                if not re.fullmatch("[a-z][a-z0-9_]{0,62}", name):
                     raise HTTPException(400, "Invalid dataset name.")
                 path = parquet(c, name)
                 if path.exists():
@@ -179,7 +179,7 @@ def remove_datasets(request: Removal, account=Depends(user), c=Depends(workspace
 
 @app.post("/api/import/{table}")
 async def upload(table: str, request: Request, account=Depends(user)):
-    if not re.fullmatch("[a-z][a-z0-9_]{0,31}", table) or table.startswith("sqlite_"):
+    if not re.fullmatch("[a-z][a-z0-9_]{0,62}", table) or table.startswith("sqlite_"):
         raise HTTPException(400, "Use lowercase letters, digits and underscores, starting with a letter.")
     length=request.headers.get("content-length","0")
     if not length.isdecimal() or len(length)>16 or int(length)>FILE_BYTES:
