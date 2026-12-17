@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from fastapi import Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
+from .cache import Cache, snapshot
 
 
 class Rename(BaseModel):
@@ -15,18 +16,27 @@ class Rename(BaseModel):
 
 
 def register_catalog(app, workspace, user, schema, revision, parquet):
+    counts = Cache()
     def imports(c):
         return c.execute("SELECT 1 FROM sqlite_master WHERE name='_imports'").fetchone()
 
     @app.get("/api/datasets")
     def catalog(c=Depends(workspace)):
+        c.execute("BEGIN")
+        tables=schema(c)
         sizes = dict(c.execute("SELECT name,bytes FROM _imports")) if imports(c) else {}
+        key=snapshot(c)
+        totals=counts.get(key)
+        if totals is None:
+            totals={name:c.execute(f'SELECT COUNT(*) FROM "{name}"').fetchone()[0]
+                    for name in tables}
+            counts.put(key,totals)
         items = []
-        for name, fields in schema(c).items():
+        for name, fields in tables.items():
             path = parquet(c,name)
             stat = path.stat() if path.is_file() else None
             items.append(dict(name=name, columns=len(fields), original=sizes.get(name),
-                              rows=c.execute(f'SELECT COUNT(*) FROM "{name}"').fetchone()[0],
+                              rows=totals[name],
                               parquet=stat.st_size if stat else None,
                               stored=datetime.fromtimestamp(stat.st_mtime, timezone.utc) if stat else None))
         db_bytes = c.execute("PRAGMA page_size").fetchone()[0]*c.execute("PRAGMA page_count").fetchone()[0]

@@ -69,3 +69,25 @@ def test_profile_types(tmp_path, monkeypatch):
         assert "mean" not in report["columns"][0] and report["sample"][0][1]=="001"
         assert client.post("/api/types/goods",json={"column":"qty","kind":"Auto"}).is_success
         assert client.get("/api/profile/goods").json()["columns"][0]["mean"]==5
+
+
+def test_profile_cache_isolation(tmp_path,monkeypatch):
+    monkeypatch.setattr(api,"data",tmp_path)
+    with TestClient(api.app,headers={"x-studio":"1"}) as client:
+        def register(name):
+            client.post("/api/auth/register",json={"username":name,"password":"local-testing"}).raise_for_status()
+        def check(values):
+            client.post("/api/import/orders",content="qty\n"+values).raise_for_status()
+            first=client.get("/api/profile/orders").json()
+            assert first==client.get("/api/profile/orders").json()
+            assert first["sample"]==[[x] for x in values.splitlines()]
+            for _ in range(2):
+                assert client.get("/api/datasets").json()["items"][0]["rows"]==len(values.splitlines())
+        register("alpha")
+        check("1\n2")
+        token=client.get("/api/workspace").json()["revision"]
+        client.post("/api/datasets/remove",json={"names":["orders"],"confirm":True,"revision":token}).raise_for_status()
+        assert client.get("/api/profile/orders").status_code==404
+        check("3")
+        register("bravo")
+        check("4\n5\n6")

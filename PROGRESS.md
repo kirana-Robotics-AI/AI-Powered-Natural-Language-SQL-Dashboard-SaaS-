@@ -23,3 +23,5 @@ P1-02 · High · Confirmed single and bulk removal, account isolation and stale 
 P1-03 · High · Catalog, storage, rename and export. Session isolation tested. See git log -1 -- backend/catalog.py. Browser check pending.
 
 P1-04 · High · Profile type inference and account-scoped metadata corrections. Tests passed. See git log -1 -- backend/analytics.py. Browser check pending.
+
+P1-05 · Performance · Implemented bounded workspace profile and catalog count caches. Local benchmarks and isolation tests passed. Browser workflow pending. See git log -1 -- backend/cache.py.

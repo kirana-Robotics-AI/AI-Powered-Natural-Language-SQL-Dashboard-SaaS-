@@ -21,3 +21,5 @@ P1-03 · Search, rename, export and inspect workspace datasets.
 P1-03a · Preview normalized table names, allow 63 characters and refresh catalog after rename.
 
 P1-04 · Added automatic semantic types and persistent manual profile corrections.
+
+P1-05 · Cache repeat profile reads and table counts.

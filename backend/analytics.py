@@ -1,4 +1,5 @@
 from .storage import MAX_TABLES, parquet, engine
+from .cache import Cache, snapshot
 from contextlib import closing
 from collections import Counter
 from datetime import datetime, timezone
@@ -173,6 +174,7 @@ class Brief(BaseModel):
 
 
 def install(app, workspace, schema):
+    profiles = Cache()
     def read(c, table):
         cols=schema(c).get(table)
         if not cols or table.startswith("_"):
@@ -223,6 +225,12 @@ def install(app, workspace, schema):
         if not cols:
             raise HTTPException(404,"Unknown dataset.")
         path=parquet(c,table)
+        choices=overrides(c,table)
+        key=(snapshot(c), table, tuple(sorted(choices.items())),
+             path.stat().st_mtime_ns if path.exists() else None)
+        cached=profiles.get(key)
+        if cached is not None:
+            return cached
         if path.exists():
             with closing(engine()) as d:
                 total=d.execute("SELECT count(*) FROM read_parquet(?)",[str(path)]).fetchone()[0]
@@ -242,7 +250,10 @@ def install(app, workspace, schema):
             step=json.loads(record[0])
             history.append(step)
             source=step["source"]
-        return dict(**profile(cols,rows,overrides(c,table)), total=total, history=history, source=table, generated=datetime.now(timezone.utc))
+        result=dict(**profile(cols,rows,choices), total=total, history=history,
+                    source=table, generated=datetime.now(timezone.utc).isoformat())
+        profiles.put(key,result)
+        return result
 
     @app.post("/api/prepare/{table}")
     def prepare(table:str,rule:Rule,c=Depends(workspace)):

@@ -25,3 +25,5 @@ P1-03 · Seven API tests passed, opt-in benchmark skipped. Verified rename confl
 P1-03a · Browser reproduced blocked mixed-case filename. Verified a synthetic 36-character table name after reload. Seven API tests and import selection passed. Large benchmark skipped.
 
 P1-04 · Eight tests passed and Vite build passed. Opt-in benchmark skipped. Covered date ambiguity, mixed currencies, identifiers, profile overrides, renames and reset.
+
+P1-05 · python -m backend.benchmark_profile. Local TestClient, synthetic 100k rows, seven repeat median ms before/after. Profile 139.07/3.98, catalog 11.35/3.63. First profile 146.74/152.23, catalog 12.55/13.12. Nine tests passed including account separation and name reuse. Large upload test skipped.

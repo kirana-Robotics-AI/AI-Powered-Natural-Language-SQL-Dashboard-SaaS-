@@ -22,3 +22,5 @@ React → same-origin FastAPI → account store and separate SQLite file per ran
 APP-03 · Analytics.tsx calls backend/analytics.py via authenticated FastAPI routes. Profiles run in memory. Derived table and lineage metadata commit together in the user database.
 
 APP-05 · Temporary upload → bounded worker → Parquet plus SQLite mirror. Server-owned DuckDB queries only. No persistent job queue.
+
+Profile and count caches each hold up to 32 JSON entries of at most 1 MB in server memory. Workspace path, modification time, file size and schema version scope reuse. Profile keys include type choices and Parquet timestamp. Entries expire after five minutes and are evicted on subsequent lookups.
