@@ -23,3 +23,5 @@ P1-03a · Preview normalized table names, allow 63 characters and refresh catalo
 P1-04 · Added automatic semantic types and persistent manual profile corrections.
 
 P1-05 · Cache repeat profile reads and table counts.
+
+SQL-01 · Apply temporary numeric projections to plain numeric columns and treat blank inputs as NULL for unqualified queries. Keep ID columns intact.

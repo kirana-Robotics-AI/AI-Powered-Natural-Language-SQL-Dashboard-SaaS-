@@ -7,7 +7,7 @@ import './style.css'
 
 type Space={revision:string,capacity:number,name:string,tables:Record<string,string[]>,ai:boolean}
 type ImportItem={file:File,name:string,rows?:number,error?:string}
-type Result={columns:string[],rows:(string|number|null)[][],truncated:boolean}
+type Result={columns:string[],rows:(string|number|null)[][],truncated:boolean,numeric:string[]}
 async function api(path:string,body?:object){
  const response=await fetch('/api/'+path,{method:body?'POST':'GET',headers:{'X-Studio':'1','Content-Type':body instanceof File?'text/csv':'application/json'},body:body instanceof File?body:JSON.stringify(body)})
  if(response.status===401 && path==='workspace')return null
@@ -140,6 +140,7 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  }
  function change(value:string){edit(value);show(undefined)}
  function execute(text:string){
+  show(undefined)
   void run(async()=>{const data=await api('query',{text});show(data);save(prev=>[text,...prev.filter(x=>x!==text)].slice(0,10))})
  }
  useEffect(()=>{if(source)change('SELECT * FROM "'+source+'" LIMIT 50')},[])
@@ -208,6 +209,8 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  {result&&<section className="box"><div className="row">Results · {result.truncated?'First 200':result.rows.length} rows
  <button className="plain" onClick={()=>plot(false)}><Table2/> Table</button>
  <button className="plain" disabled={!bars} onClick={()=>plot(true)}><ChartColumn/> Chart</button></div>
+ {result.numeric?.length>0&&<p>Numeric input columns · {result.numeric.join(', ')}</p>}
+ {/\bjoin\b/i.test(sql)&&<p>Check join keys before using totals. Multiple matches can repeat values.</p>}
  <div className="scroll">{chart&&bars?<><small>{result.columns[1]} by {result.columns[0]}</small>
  <div className="bars">{result.rows.map(([key,n],i)=><div key={i}><b>{Number(n).toLocaleString()}</b><i style={{height:145*Number(n)/max}}/>{String(key)}</div>)}</div></>:
  <table><thead><tr>{result.columns.map((c,i)=><th key={i}>{c}</th>)}</tr></thead><tbody>{result.rows.map((r,i)=><tr key={i}>{r.map((x,j)=><td key={j}>{x??'NULL'}</td>)}</tr>)}</tbody></table>}</div></section>}

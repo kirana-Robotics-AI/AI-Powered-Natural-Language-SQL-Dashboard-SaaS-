@@ -147,3 +147,17 @@ def test_catalog(tmp_path, monkeypatch):
         client.post("/api/auth/register",json={"username":"other","password":"local-testing"})
         assert client.get("/api/datasets/orders/csv").status_code==404
         assert client.get("/api/datasets").json()["items"]==[]
+
+
+def test_sql_numeric_filters(tmp_path,monkeypatch):
+    monkeypatch.setattr(api,"data",tmp_path)
+    with TestClient(api.app,headers={"x-studio":"1"}) as client:
+        client.post("/api/auth/register",json={"username":"numbers","password":"temporary-pass"}).raise_for_status()
+        client.post("/api/import/orders",content="id,price\n001,9\n002,100\n003,\n").raise_for_status()
+        def rows(text):
+            return client.post("/api/query",json={"text":text}).raise_for_status().json()["rows"]
+        assert rows("SELECT MAX(price),AVG(price),COUNT(price),COUNT(*) FROM orders")==[[100,54.5,2,3]]
+        assert rows("SELECT id FROM orders WHERE price>50")==[["002"]]
+        assert rows("SELECT price FROM orders ORDER BY price DESC")==[[100],[9],[None]]
+        assert rows("SELECT COUNT(*) FROM orders")==[[3]]
+        assert rows("SELECT SUM(price) FROM orders")==[[109]]

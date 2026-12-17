@@ -1,6 +1,7 @@
 import tempfile
 from starlette.concurrency import run_in_threadpool
 from .storage import ingest, FILE_BYTES, MAX_TABLES, parquet
+from .query_types import prepare
 import hashlib
 import json
 import os
@@ -209,7 +210,7 @@ def generate(q: Query, c=Depends(workspace)):
     try:
         with OpenAI(timeout=20, max_retries=0) as client:
             answer = client.chat.completions.create(model="gpt-4o-mini", messages=[
-                {"role":"system","content":"Return only one SQLite SELECT, no markdown. Schema: "+json.dumps(schema(c))},
+                {"role":"system","content":"Return only one SQLite SELECT, no markdown. Use unqualified table names. Plain numeric measures are numeric, identifiers are text, blanks are NULL. Use real division for ratios. Avoid double counting by aggregating each many-side to the required grain before joining. Schema: "+json.dumps(schema(c))},
                 {"role":"user","content":q.text}])
             return answer.choices[0].message.content or ""
     except Exception:
@@ -219,22 +220,27 @@ def generate(q: Query, c=Depends(workspace)):
 @app.post("/api/query")
 def query(q: Query, c=Depends(workspace)):
     tables = schema(c)
-    functions = set("sum avg count min max round coalesce nullif lower upper length substr strftime date abs total ifnull".split())
+    functions = set("sum avg count min max round coalesce nullif lower upper length substr strftime date abs total ifnull trim".split())
 
-    def authorize(action, target, field, *args):
+    def authorize(action, target, field, database, source):
+        if action == sqlite3.SQLITE_FUNCTION and source in tables and field == "char":
+            return sqlite3.SQLITE_OK
         ok = (action == sqlite3.SQLITE_SELECT or
               action == sqlite3.SQLITE_READ and target in tables or
               action == sqlite3.SQLITE_FUNCTION and field in functions)
         return sqlite3.SQLITE_OK if ok else sqlite3.SQLITE_DENY
 
-    c.execute("PRAGMA query_only=ON")
     c.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 100000)
     c.setlimit(sqlite3.SQLITE_LIMIT_COLUMN, 1000)
     c.setlimit(sqlite3.SQLITE_LIMIT_EXPR_DEPTH, 50)
-    c.set_authorizer(authorize)
-    deadline = time.monotonic()+2
+    deadline = time.monotonic()+10
     c.set_progress_handler(lambda: int(time.monotonic()>deadline), 1000)
     try:
+        c.execute("BEGIN")
+        numeric = prepare(c,q.text,tables,authorize)
+        c.execute("PRAGMA query_only=ON")
+        c.set_authorizer(authorize)
+        deadline = time.monotonic()+2
         cur = c.execute(q.text)
         if not cur.description:
             raise ValueError
@@ -247,7 +253,7 @@ def query(q: Query, c=Depends(workspace)):
             rows.append(row)
             if len(rows) == 201:
                 break
-        return dict(columns=[x[0] for x in cur.description], rows=rows[:200], truncated=len(rows)>200)
+        return dict(columns=[x[0] for x in cur.description], rows=rows[:200], truncated=len(rows)>200,numeric=numeric)
     except (sqlite3.Error, TypeError, ValueError):
         raise HTTPException(400, "Check table and column names. Only small read-only queries are supported.")
 
