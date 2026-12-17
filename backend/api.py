@@ -2,6 +2,7 @@ import tempfile
 from starlette.concurrency import run_in_threadpool
 from .storage import ingest, FILE_BYTES, MAX_TABLES, parquet
 from .query_types import prepare
+from .questions import local_sql
 import hashlib
 import json
 import os
@@ -200,18 +201,22 @@ async def upload(table: str, request: Request, account=Depends(user)):
 
 class Query(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
+    selected: str | None = None
 
 
 @app.post("/api/generate")
 def generate(q: Query, c=Depends(workspace)):
+    local = local_sql(q.text, schema(c), q.selected)
+    if local:
+        return local
     if not os.getenv("OPENAI_API_KEY"):
-        raise HTTPException(503, "AI is disabled.")
+        raise HTTPException(503, "No local match. AI is disabled.")
     from openai import OpenAI
     try:
         with OpenAI(timeout=20, max_retries=0) as client:
             answer = client.chat.completions.create(model="gpt-4o-mini", messages=[
                 {"role":"system","content":"Return only one SQLite SELECT, no markdown. Use unqualified table names. Plain numeric measures are numeric, identifiers are text, blanks are NULL. Use real division for ratios. Avoid double counting by aggregating each many-side to the required grain before joining. Schema: "+json.dumps(schema(c))},
-                {"role":"user","content":q.text}])
+                {"role":"user","content":f"Selected dataset: {q.selected}. Question: {q.text}"}])
             return answer.choices[0].message.content or ""
     except Exception:
         raise HTTPException(502, "SQL generation failed. Try again or edit SQL manually.")
@@ -223,6 +228,8 @@ def query(q: Query, c=Depends(workspace)):
     functions = set("sum avg count min max round coalesce nullif lower upper length substr strftime date abs total ifnull trim".split())
 
     def authorize(action, target, field, database, source):
+        if action == sqlite3.SQLITE_FUNCTION and field=="typeof":
+            return sqlite3.SQLITE_OK
         if action == sqlite3.SQLITE_FUNCTION and source in tables and field == "char":
             return sqlite3.SQLITE_OK
         ok = (action == sqlite3.SQLITE_SELECT or

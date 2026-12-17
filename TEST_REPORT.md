@@ -29,3 +29,5 @@ P1-04 · Eight tests passed and Vite build passed. Opt-in benchmark skipped. Cov
 P1-05 · python -m backend.benchmark_profile. Local TestClient, synthetic 100k rows, seven repeat median ms before/after. Profile 139.07/3.98, catalog 11.35/3.63. First profile 146.74/152.23, catalog 12.55/13.12. Nine tests passed including account separation and name reuse. Large upload test skipped.
 
 SQL-01 · Ten tests passed, opt-in benchmark skipped. Verified MAX 100, AVG 54.5, one price above 50 for 9, 100 and blank. User query and live AI unverified.
+
+SQL-02 · 11 tests passed, benchmark skipped. Four expected Olist aggregates matched read-only execution. Processed schema unavailable. Review rule inferred from expected result.

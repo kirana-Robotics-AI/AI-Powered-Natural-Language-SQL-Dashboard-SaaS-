@@ -161,3 +161,25 @@ def test_sql_numeric_filters(tmp_path,monkeypatch):
         assert rows("SELECT price FROM orders ORDER BY price DESC")==[[100],[9],[None]]
         assert rows("SELECT COUNT(*) FROM orders")==[[3]]
         assert rows("SELECT SUM(price) FROM orders")==[[109]]
+
+
+def test_olist_questions(tmp_path,monkeypatch):
+    monkeypatch.setattr(api,"data",tmp_path)
+    monkeypatch.delenv("OPENAI_API_KEY",raising=False)
+    with TestClient(api.app,headers={"x-studio":"1"}) as client:
+        client.post("/api/auth/register",json={"username":"shop","password":"testing-local"}).raise_for_status()
+        def upload(name,body):
+            client.post("/api/import/"+name,content=body).raise_for_status()
+        upload("olist_order_items_dataset","order_id,price,freight_value\na,10,1\na,20,2\nb,30,3")
+        upload("olist_order_reviews_dataset","order_id,review_score\na,5\na,1\nb,2")
+        def answer(question):
+            sql=client.post("/api/generate",json={"text":question}).raise_for_status().json()
+            return client.post("/api/query",json={"text":sql}).raise_for_status().json()["rows"][0][0]
+        assert answer("How many unique orders are there?")==2
+        assert answer("What is the average order value?")==33
+        assert answer("What is the average customer review score?")==4
+        assert answer("How many records are in the processed dataset?")==3
+        question="How many columns are in the processed dataset?"
+        assert client.post("/api/generate",json={"text":question}).status_code==422
+        upload("processed","a,b,c,d\n1,2,3,4")
+        assert answer(question)==4
