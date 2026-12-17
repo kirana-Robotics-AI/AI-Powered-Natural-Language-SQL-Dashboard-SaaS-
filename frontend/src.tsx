@@ -5,7 +5,7 @@ import {useEffect,useState} from 'react'
 import {Database, Layers3, Play, Sparkles, LogOut, Upload, Table2, ChartColumn, ArrowRight, History, Terminal} from 'lucide-react'
 import './style.css'
 
-type Space={capacity:number,name:string,tables:Record<string,string[]>,ai:boolean}
+type Space={revision:string,capacity:number,name:string,tables:Record<string,string[]>,ai:boolean}
 type ImportItem={file:File,name:string,rows?:number,error?:string}
 type Result={columns:string[],rows:(string|number|null)[][],truncated:boolean}
 async function api(path:string,body?:object){
@@ -46,6 +46,16 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  const [analysis,analyze]=useState(true)
  const [source,select]=useState(Object.keys(space.tables)[0]||'')
  const [summaries,record]=useState<Record<string,string>>({})
+ const datasets=Object.keys(space.tables)
+ function removeDataset(single?:string){
+  const names=single?[single]:datasets
+  const action=single?'Remove "'+single+'"?':'Clear all '+names.length+' datasets from this account?'
+  if(!window.confirm(action+'\n\n'+names.join(', ')+'\n\nThis permanently removes the listed datasets from Query Studio. Original CSV files and project briefs stay intact. This tab’s query history and upload queue will reset.'))return
+  void run(async()=>{
+   await api('datasets/remove',{names,revision:space.revision,confirm:true})
+   window.location.reload()
+  })
+ }
  function inspect(name:string){
   select(name);analyze(true)
   change('SELECT * FROM "'+name+'" LIMIT 50')
@@ -120,7 +130,11 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  <label className="upload"><Upload/> Add CSV files<input hidden multiple disabled={busy} type="file" accept=".csv" onChange={e=>{
  selectFiles(Array.from(e.target.files??[]));e.target.value=''
  }}/></label>
- {Object.keys(space.tables).map(name=><button disabled={busy} key={name} onClick={()=>inspect(name)}><Database/> {name}</button>)}
+ {datasets.length>0&&<div className="datasetHeading"><small>DATASETS ({datasets.length})</small><button disabled={busy} onClick={()=>removeDataset()}>Clear all</button></div>}
+ {datasets.map(name=><div key={name} className="datasetItem">
+ <button title={name} disabled={busy} onClick={()=>inspect(name)}><Database/> {name}</button>
+ <button aria-label={'Remove '+name} disabled={busy} onClick={()=>removeDataset(name)}>Remove</button>
+ </div>)}
  <small><History/> THIS SESSION</small>
  {history.map(text=><button disabled={busy} key={text} onClick={()=>{analyze(false);change(text)}}>{text}</button>)}
  <button className="logout" disabled={busy} onClick={()=>run(async()=>{await api('logout',{});await refresh()})}><LogOut/> Sign out · {space.name}</button></aside>

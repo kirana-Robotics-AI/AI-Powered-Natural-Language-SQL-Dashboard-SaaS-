@@ -1,6 +1,6 @@
 import tempfile
 from starlette.concurrency import run_in_threadpool
-from .storage import ingest, FILE_BYTES, MAX_TABLES
+from .storage import ingest, FILE_BYTES, MAX_TABLES, parquet
 import hashlib
 import json
 import os
@@ -113,9 +113,68 @@ def schema(c):
             for name, in c.execute("SELECT name FROM sqlite_master WHERE type='table'") if not name.startswith("_")}
 
 
+def revision(c, owner):
+    # Reject confirmations from an older schema or a different account.
+    version = c.execute("PRAGMA schema_version").fetchone()[0]
+    return digest(f"{owner}:{version}")
+
+
 @app.get("/api/workspace")
 def overview(account=Depends(user), c=Depends(workspace)):
-    return dict(name=account[1], tables=schema(c), capacity=MAX_TABLES, ai=bool(os.getenv("OPENAI_API_KEY")))
+    c.execute("CREATE TABLE IF NOT EXISTS _studio(kind TEXT,name TEXT,body TEXT,PRIMARY KEY(kind,name))")
+    with c:
+        c.execute("BEGIN")
+        return dict(name=account[1], tables=schema(c), revision=revision(c, account[0]),
+                    capacity=MAX_TABLES, ai=bool(os.getenv("OPENAI_API_KEY")))
+
+
+class Removal(BaseModel):
+    names: list[str] = Field(min_length=1)
+    revision: str
+    confirm: bool
+
+
+@app.post("/api/datasets/remove")
+def remove_datasets(request: Removal, account=Depends(user), c=Depends(workspace)):
+    staged = []
+    names = set(request.names)
+    if not request.confirm:
+        raise HTTPException(400, "Confirm removal first.")
+    try:
+        with c:
+            c.execute("BEGIN IMMEDIATE")
+            tables = schema(c)
+            if request.revision != revision(c, account[0]) or not names.issubset(tables):
+                raise HTTPException(409, "Workspace changed. Refresh and review the datasets again.")
+            private = {name for name, in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            if "_studio" in private:
+                for name, body in c.execute("SELECT name,body FROM _studio WHERE kind='version'").fetchall():
+                    entry = json.loads(body)
+                    if name in names:
+                        c.execute("DELETE FROM _studio WHERE kind='version' AND name=?", (name,))
+                    elif entry["source"] in names:
+                        entry["removed_source"] = entry.pop("source")
+                        entry["source"] = None
+                        c.execute("UPDATE _studio SET body=? WHERE kind='version' AND name=?",
+                                  (json.dumps(entry), name))
+            for name in names:
+                if not re.fullmatch("[a-z][a-z0-9_]{0,31}", name):
+                    raise HTTPException(400, "Invalid dataset name.")
+                path = parquet(c, name)
+                if path.exists():
+                    temp = path.with_name(secrets.token_hex(20)+".pending")
+                    path.rename(temp)
+                    staged.append((path,temp))
+                if "_imports" in private:
+                    c.execute("DELETE FROM _imports WHERE name=?", (name,))
+                c.execute(f'DROP TABLE "{name}"')
+    except Exception:
+        for path,temp in reversed(staged):
+            temp.rename(path)
+        raise
+    for _,temp in staged:
+        temp.unlink(missing_ok=True)
+    return {"removed": sorted(names)}
 
 
 @app.post("/api/import/{table}")

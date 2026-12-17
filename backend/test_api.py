@@ -86,3 +86,38 @@ def test_streaming(tmp_path, monkeypatch):
         assert client.post("/api/import/wide",content=wide).json()==1
         assert len(list(tmp_path.glob("*.datasets/*.parquet")))==2
         assert client.post("/api/import/oversized",headers={"content-length":"500000001"}).status_code==413
+
+
+def test_dataset_removal(tmp_path, monkeypatch):
+    monkeypatch.setattr(api, "data", tmp_path)
+    with TestClient(api.app, headers={"x-studio":"1"}) as client:
+        def register(name):
+            assert client.post("/api/auth/register", json={"username":name,"password":"temporary-test"}).is_success
+        def workspace():
+            return client.get("/api/workspace").json()
+        def upload(name):
+            assert client.post("/api/import/"+name, content="id,qty\n1,3").is_success
+        def remove(names, token, confirm=True):
+            return client.post("/api/datasets/remove", json={"names":names,"revision":token,"confirm":confirm})
+
+        register("first")
+        upload("sales")
+        old = workspace()["revision"]
+        register("second")
+        upload("sales")
+        assert remove(["sales"], old).status_code == 409
+        token = workspace()["revision"]
+        assert remove(["sales"], token, False).status_code == 400
+        assert remove(["_studio"], token).status_code == 409
+        upload("prices")
+        assert remove(["sales"], token).status_code == 409
+        assert remove(["sales"], workspace()["revision"]).is_success
+        assert list(workspace()["tables"]) == ["prices"]
+        upload("sales")
+        state = workspace()
+        assert remove(list(state["tables"]), state["revision"]).is_success
+        assert workspace()["tables"] == {}
+        assert len(list(tmp_path.glob("*.datasets/*.parquet"))) == 1
+        assert not list(tmp_path.glob("*.datasets/*.pending"))
+        assert client.post("/api/auth/login", json={"username":"first","password":"temporary-test"}).is_success
+        assert list(workspace()["tables"]) == ["sales"]

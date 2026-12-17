@@ -17,3 +17,5 @@ APP-04 · Build and four tests passed including legacy sample migration, blank w
 APP-05 · Five API tests passed including 25,000 rows, full sum 75,000, 1,000 columns and 500,000,001-byte declared length rejection. No 500 MB upload benchmark.
 
 P1-01 · Six backend tests passed with STUDIO_LARGE_TEST=1. Synthetic 500,000,000 bytes over loopback took 4.33 s to upload and ingest. 500,000 rows and KPI sum 1,500,000 verified. Repetitive input, single run. Node 26 test via node --test frontend/imports.test.mjs passed with synthetic nested paths, same filenames, ignored text and invalid sizes. Browser picker remains unverified.
+
+P1-02 · Build and six API tests passed, opt-in benchmark skipped. Temporary data only. Verified stale requests, reimport, cancellation guard and cross-account isolation.

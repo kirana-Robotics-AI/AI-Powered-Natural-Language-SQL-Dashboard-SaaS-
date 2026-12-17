@@ -30,3 +30,5 @@ Metric explorer uses all rows, excludes blank measures and permits up to 100 gro
 Use Add CSV folder in Chrome or Edge to include nested CSV files. Check names before Import & analyze. Spaces in headers become underscores. Default 100 workspace tables including saved versions. Existing personal datasets persist across login.
 
 APP-05 · Browser batches up to 2 GB, one request per CSV. Server enforces 500 MB per file, 1,000 columns, 4 MB CSV line setting. Set STUDIO_MAX_TABLES before launch to override 100. Keep disk space for upload staging, Parquet and SQLite. Back up the entire .local-data directory together. New profiles use up to the first 10,000 rows, 100,000 cells and a width-dependent cap. New KPI queries scan Parquet. Visual cleaning and join checks are limited to 8 MB and 250,000 cells. Use SQL for larger tables. Keep browser open during processing.
+
+Remove deletes one saved dataset. Clear all permanently removes all listed datasets for this account across project briefs. Both reset tab history and queued files. Clear list only cancels pending selections.

@@ -7,3 +7,4 @@
 .fileRow strong{grid-column:1/-1;color:#922c42;font-size:13px}
 .imports>button{margin:12px 0 0 auto}
 @media(max-width:650px){.fileRow{grid-template-columns:minmax(0,1fr) auto}.fileRow span{grid-column:1/-1}}
+.datasetItem,.datasetHeading{display:flex;align-items:center;gap:4px;min-width:0}.datasetHeading{justify-content:space-between;margin-top:14px}.datasetHeading small{margin:0}.datasetItem button:last-child,.datasetHeading button{flex:none;width:auto;color:#ffbcbc;background:transparent;font-size:13px;padding:8px 5px}.datasetItem button:last-child:hover,.datasetHeading button:hover{background:#693843;color:white}.datasetItem button:first-child{min-width:0}

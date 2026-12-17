@@ -17,3 +17,5 @@ APP-04 · High · Folder input and automatic dataset profiling. Removed startup 
 APP-05 · High · Streaming import, Parquet, DuckDB, sampled profiling and progress UI. Build and five API tests passed. No full-size stress or browser test. Local only. See git log -1 -- backend/storage.py.
 
 P1-01 · High · Upload reliability. Reviewed partial failure handling. Valid selections proceed independently. Synthetic tests passed. See git log -1 -- backend/test_large_import.py. Next dataset management.
+
+P1-02 · High · Confirmed single and bulk removal, account isolation and stale revision checks. See git log -1 -- backend/api.py. Browser confirmation untested.

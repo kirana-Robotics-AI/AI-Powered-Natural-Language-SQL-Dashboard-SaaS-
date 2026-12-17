@@ -13,3 +13,5 @@ APP-04 · Archive exact legacy sample, allow folder selection and summarize each
 APP-05 · Stream CSV to disk and convert with DuckDB. Preserve SQLite query compatibility.
 
 P1-01 · Skip invalid files with individual reasons in folder review. Added reproducible loopback and selection tests.
+
+P1-02 · Added Remove and Clear all to dataset sidebar.
