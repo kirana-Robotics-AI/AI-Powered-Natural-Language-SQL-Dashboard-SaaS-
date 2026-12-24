@@ -73,6 +73,10 @@ try{
   await page.locator('.explorer canvas').first().waitFor()
   await visible('1 matching row · 0 excluded for blanks')
  }
+ await click('Analyze customers and products')
+ await visible('Top products by item value')
+ await visible('No data for 2026-01. Retention and monthly changes are unavailable.')
+ assert.match(await page.locator('.stats').first().innerText(),/Average order value 25.00/)
  await click('Add measure')
  await page.getByLabel('Measure 2',{exact:true}).selectOption('price')
  await click('Run statistics')

@@ -1,3 +1,4 @@
+import Business from './Business'
 import Statistics from './Statistics'
 import {useEffect,useRef,useState} from 'react'
 import * as charts from 'echarts'
@@ -135,6 +136,7 @@ export default function Explorer(props:Props){
  }
  return <>
  <ChartEditor {...props} pin={saving||panels.length>=12?undefined:p=>update({panels:[...panels,p]})}/>
+ <Business {...props}/>
  <Statistics {...props}/>
  <Planner props={props} pin={saving||panels.length>=12?undefined:p=>update({panels:[...panels,p]})}/>
  <h3>Dashboard builder · {panels.length}/12</h3>

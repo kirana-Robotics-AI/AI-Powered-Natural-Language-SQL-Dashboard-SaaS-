@@ -43,3 +43,5 @@ Dashboard suggestions - preview up to four charts, review observed extremes, the
 Statistics and monthly trends - one to five measures, full dataset up to 250,000 rows independent of pin filters. Inclusive quartiles, IQR flags, pairwise Pearson correlations and monthly sums of the first measure.
 
 Statistics reports - Run statistics for an executive summary and standalone HTML or JSON. Use the browser print dialog on HTML to save PDF. Reports use all rows, independent of pin filters.
+
+Business analysis - processed item datasets up to 250,000 rows. Counts distinct orders per unique customer, compares consecutive months, ranks products and reconciles category and state changes. All statuses included.

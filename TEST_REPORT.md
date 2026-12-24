@@ -47,3 +47,5 @@ Planner - 16 backend tests passed, one skipped. AI mocked. Browser tested monthl
 Statistics - 18 passed, one skipped. Production build and Edge workflow passed including monthly sum and insufficient pair count.
 
 Report export - production build and Edge passed. Checked downloaded HTML summary and three tables, JSON source, monthly sum and undefined correlation.
+
+Business analysis - 20 passed, one skipped. Edge and production build passed. Tested multi-item orders, calendar-year transition, absent comparison, duplicate keys and reconciliation.
