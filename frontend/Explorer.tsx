@@ -1,3 +1,4 @@
+import Statistics from './Statistics'
 import {useEffect,useRef,useState} from 'react'
 import * as charts from 'echarts'
 
@@ -134,6 +135,7 @@ export default function Explorer(props:Props){
  }
  return <>
  <ChartEditor {...props} pin={saving||panels.length>=12?undefined:p=>update({panels:[...panels,p]})}/>
+ <Statistics {...props}/>
  <Planner props={props} pin={saving||panels.length>=12?undefined:p=>update({panels:[...panels,p]})}/>
  <h3>Dashboard builder · {panels.length}/12</h3>
  <p>Pin charts above. Drag a chart by its title or use the arrows. Saving replaces this dataset’s layout.</p>

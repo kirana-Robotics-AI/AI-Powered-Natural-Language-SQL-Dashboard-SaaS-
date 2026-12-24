@@ -43,3 +43,5 @@ P2-03 · 14 tests passed, opt-in large upload skipped. Edge rendered six filtere
 Dashboard builder - frontend build passed, backend 14 passed and 1 skipped. Browser workflow passed with two pins, arrow and width controls, shared filter, save, reload and mobile overflow check.
 
 Planner - 16 backend tests passed, one skipped. AI mocked. Browser tested monthly and regional previews. Frontend build passed.
+
+Statistics - 18 passed, one skipped. Production build and Edge workflow passed including monthly sum and insufficient pair count.
