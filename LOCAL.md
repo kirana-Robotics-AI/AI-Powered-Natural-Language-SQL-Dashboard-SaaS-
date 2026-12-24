@@ -40,3 +40,37 @@ P1-04 · Analytics → Dataset profile → Profile type. Select Auto to reset. P
 Import and process validates and profiles CSVs before commit. For the standard Olist orders, order items, customers, products and reviews filenames, the browser requests a separate item-level master. For existing raw workspaces click Process data. First imported review per order matches the Power BI reference. Use a fresh workspace for unrelated batches. Custom joins remain manual.
 
 Use Import data, Manage datasets, Analytics and SQL editor in the sidebar. Drag individual CSVs into Import data or use the folder picker. Run .api-env\Scripts\python.exe -m backend.browser_check with Edge installed after npm ci and build.
+
+## Database imports
+
+Open Import data, choose the database type and select Test & discover tables.
+Select a base table, preview it and choose a new dataset name. Import & process
+table creates a workspace snapshot. Queries run against the copy. Changes in the
+source require a new import. Existing datasets are never overwritten.
+
+For SQLite choose a consistent standalone backup, including committed changes
+from any write-ahead log. The browser sends it for each step. The server reads
+a temporary copy and discards it at the end of each request.
+
+For PostgreSQL or MySQL, configure trusted endpoints before launching the app.
+These examples are placeholders. Use names matching the server certificates.
+
+```powershell
+$env:STUDIO_DB_SERVERS = "postgres.example.org:5432,mysql.example.org:3306"
+# Optional PEM CA bundle for private certificates
+$env:STUDIO_DB_CA = "C:\certs\database-ca.pem"
+.api-env\Scripts\python.exe -m uvicorn backend.api:app --host 127.0.0.1 --port 18747
+```
+
+The endpoint list is shared by signed-in users. Leave it unset to disable
+network imports. Use a dedicated account with SELECT access only on approved
+tables. Enter credentials in the local form. The app sends them per request
+and does not save them in the workspace. Use HTTPS before remote access.
+Both drivers require verified TLS. PostgreSQL discovery covers public only.
+MySQL uses the selected database. No views or arbitrary source SQL are accepted.
+
+SQLite uploads and each exported CSV snapshot are limited to 500 MB. Select
+nonempty tables with scalar fields. NULL becomes blank. Imported values use
+the existing CSV normalization and profiling workflow. Preview shows up to
+five rows and 200 characters per value. Discovery and preview are separate
+connections, so content can change before import.

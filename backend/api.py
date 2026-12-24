@@ -281,6 +281,8 @@ def query(q: Query, c=Depends(workspace)):
 
 
 from .catalog import register_catalog
+from .sources import install_sources
+install_sources(app,user,db,schema)
 from .business import install_business
 install_business(app, workspace, schema)
 from .stats import install_stats

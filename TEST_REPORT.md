@@ -51,3 +51,5 @@ Report export - production build and Edge passed. Checked downloaded HTML summar
 Business analysis - 20 passed, one skipped. Edge and production build passed. Tested multi-item orders, calendar-year transition, absent comparison, duplicate keys and reconciliation.
 
 Forecast - 22 backend tests passed and one skipped. Edge and production build passed. Checked historical cutoff, insufficient coverage, anomaly flag and year rollover.
+
+Database imports - build and Edge SQLite workflow passed. 25 backend tests passed, one skipped. PostgreSQL and MySQL setup tested with mocks only.

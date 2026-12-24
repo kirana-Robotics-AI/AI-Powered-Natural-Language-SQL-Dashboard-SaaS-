@@ -1,3 +1,4 @@
+import {Sources} from './Sources'
 import {collect,validate} from './imports'
 import {Analytics} from './Analytics'
 import {Dashboard} from './Dashboard'
@@ -187,6 +188,11 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  <article><div className="trail"><small>WORKSPACE &nbsp; / &nbsp; {panel.toUpperCase()}</small><span>{datasets.length} / {space.capacity} datasets</span></div>
  <h1>{panel}</h1>
  {panel==='Dashboard'&&<Dashboard api={api} tables={space.tables} initial={master||source||datasets[0]} inspect={inspect} upload={()=>go('Import data')} manage={openCatalog} history={history}/>}
+ {panel==='Import data'&&<Sources busy={busy} run={run} done={async name=>{
+   await refresh()
+   if((await api('workspace')).canBuild)await processOlist()
+   else {inspect(name);await summarize(name)}
+ }}/>}
  {panel==='Import data'&&<section className="dropZone" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!busy)selectFiles(Array.from(e.dataTransfer.files))}}>
  <Upload/><h2>Drop CSV files here</h2>
  <p>Choose individual files or a folder with subfolders. Review table names before processing.</p>
