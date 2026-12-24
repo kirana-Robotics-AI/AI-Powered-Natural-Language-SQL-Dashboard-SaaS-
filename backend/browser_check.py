@@ -14,6 +14,7 @@ from . import api
 
 def main():
     os.environ.pop("OPENAI_API_KEY", None)
+    os.environ["STUDIO_DB_SERVERS"] = "localhost:3306"
     with tempfile.TemporaryDirectory() as tmp, socket.socket() as sock:
         api.data = Path(tmp)
         import sqlite3

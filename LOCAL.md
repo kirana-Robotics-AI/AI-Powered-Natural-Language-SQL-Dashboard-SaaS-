@@ -62,7 +62,7 @@ $env:STUDIO_DB_CA = "C:\certs\database-ca.pem"
 .api-env\Scripts\python.exe -m uvicorn backend.api:app --host 127.0.0.1 --port 18747
 ```
 
-The endpoint list is shared by signed-in users. Leave it unset to disable
+The endpoint list is shared by signed-in users. Set it to an empty string to disable
 network imports. Use a dedicated account with SELECT access only on approved
 tables. Enter credentials in the local form. The app sends them per request
 and does not save them in the workspace. Use HTTPS before remote access.
@@ -74,3 +74,5 @@ nonempty tables with scalar fields. NULL becomes blank. Imported values use
 the existing CSV normalization and profiling workflow. Preview shows up to
 five rows and 200 characters per value. Discovery and preview are separate
 connections, so content can change before import.
+
+For local MySQL only, when STUDIO_DB_SERVERS is unset, the app accepts localhost:3306 if .local-data/mysql-server.txt contains that exact address. Remove that file to disable the local fallback. Keep this machine-specific file out of deployment packages.

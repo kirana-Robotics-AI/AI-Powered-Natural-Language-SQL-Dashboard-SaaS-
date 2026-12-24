@@ -7,7 +7,16 @@ export function Sources({busy,run,done}:Props){
  const [kind,choose]=useState('SQLite'),[servers,hosts]=useState<string[]>([])
  const [tables,list]=useState<string[]>(),[table,pick]=useState(''),[preview,show]=useState<Preview>()
  const [name,rename]=useState('')
- useEffect(()=>{fetch('/api/servers',{headers:{'X-Studio':'1'}}).then(r=>r.ok?r.json():[]).then(hosts).catch(()=>hosts([]))},[])
+ const [lookup,status]=useState('Loading servers...')
+ useEffect(()=>{
+  if(kind==='SQLite')return
+  let live=true
+  fetch('/api/servers?kind='+encodeURIComponent(kind),{headers:{'X-Studio':'1'}})
+   .then(r=>{if(!r.ok)throw Error();return r.json()})
+   .then(values=>{if(live){hosts(values);status('No configured servers')}})
+   .catch(()=>{if(live)status('Could not load servers. Refresh the page.')})
+  return ()=>{live=false}
+ },[kind])
  function reset(){list(undefined);pick('');show(undefined)}
  function request(action:'discover'|'preview'|'import'){
   const body=new FormData(form.current!)
@@ -28,10 +37,10 @@ export function Sources({busy,run,done}:Props){
  <p>Preview a table and copy it into this workspace for processing. NULL values become blanks. Queries use the copy.</p>
  <form ref={form} onSubmit={e=>e.preventDefault()} autoComplete="off">
  <fieldset className="chartControls" disabled={busy} onChange={reset}>
- <label>Database type<select name="kind" value={kind} onChange={e=>choose(e.target.value)}>
+ <label>Database type<select name="kind" value={kind} onChange={e=>{hosts([]);status('Loading servers...');choose(e.target.value)}}>
  {['SQLite','PostgreSQL','MySQL'].map(k=><option key={k}>{k}</option>)}</select></label>
  {kind==='SQLite'?<label>SQLite snapshot<input style={{width:'100%'}} type="file" name="upload" accept=".db,.sqlite,.sqlite3"/></label>:<>
- <label>Server<select name="server">{servers.map(s=><option key={s}>{s}</option>)}</select></label>
+ <label>Server<select aria-label="Server" name="server" disabled={!servers.length}>{!servers.length&&<option value="">{lookup}</option>}{servers.map(s=><option key={s}>{s}</option>)}</select></label>
  <label>Database name<input name="database"/></label>
  <label>Read-only user<input name="login"/></label>
  <label>Password<input type="password" name="password" autoComplete="new-password"/></label>
@@ -39,7 +48,7 @@ export function Sources({busy,run,done}:Props){
  <button type="button" disabled={kind!=='SQLite'&&!servers.length} onClick={()=>request('discover')}>Test & discover tables</button>
  </fieldset></form>
  {kind==='SQLite'?<p>Use a standalone backup up to 500 MB. The file is sent again for preview and import.</p>:
- <p>Requires verified TLS and a read-only database account. {kind==='PostgreSQL'&&'Only the public schema is available. '}{!servers.length&&'Configure STUDIO_DB_SERVERS on the application server and restart it. See LOCAL.md.'}</p>}
+ <p>Requires verified TLS and a read-only database account. {kind==='PostgreSQL'&&'Only the public schema is available. '}{lookup==='No configured servers'&&!servers.length&&'Configure STUDIO_DB_SERVERS on the application server and restart it. See LOCAL.md.'}</p>}
  {tables&&!tables.length&&<p>No accessible base tables found.</p>}
  {!!tables?.length&&<fieldset className="chartControls" disabled={busy}>
  <label>Source table<select value={table} onChange={e=>{

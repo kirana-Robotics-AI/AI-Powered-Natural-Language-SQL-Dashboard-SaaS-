@@ -13,8 +13,13 @@ from fastapi import Depends, File, Form, HTTPException, UploadFile
 from .storage import FILE_BYTES, ingest
 
 
-def servers():
-    return [s for s in os.getenv("STUDIO_DB_SERVERS", "").split(",")
+def servers(kind=""):
+    configured = os.getenv("STUDIO_DB_SERVERS")
+    if configured is None and kind == "MySQL":
+        local = Path(__file__).resolve().parents[1] / ".local-data" / "mysql-server.txt"
+        if local.is_file() and local.read_text(encoding="utf-8").strip() == "localhost:3306":
+            return ["localhost:3306"]
+    return [s for s in (configured or "").replace(" ", "").split(",")
             if re.fullmatch(r"[a-zA-Z0-9.-]+:[0-9]{1,5}", s)]
 
 
@@ -37,7 +42,7 @@ def source(kind, upload, work, server, database, login, password):
                       if r[2]=="table" and not r[1].lower().startswith("sqlite_")]
             yield tables, conn.cursor(), '"', ""
         return
-    if kind not in ("PostgreSQL","MySQL") or server not in servers():
+    if kind not in ("PostgreSQL","MySQL") or server not in servers(kind):
         raise HTTPException(400, "Choose a configured database server.")
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,63}",database) or not login or not password:
         raise HTTPException(400, "Enter a database name, read-only user and password.")
@@ -67,8 +72,8 @@ def source(kind, upload, work, server, database, login, password):
 
 def install_sources(app, user, db, schema):
     @app.get("/api/servers")
-    def configured(account=Depends(user)):
-        return servers()
+    def configured(kind:str="", account=Depends(user)):
+        return servers(kind)
 
     @app.post("/api/source")
     def snapshot(kind:str=Form(), upload:UploadFile|None=File(None), server:str=Form(""),
