@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useRef,useState} from 'react'
 
 type Summary=Partial<Record<keyof typeof labels,number>> & {examples?:number[]}
 type Results={
@@ -15,9 +15,45 @@ export default function Statistics({name,fields,api}:Props){
  const [measures,select]=useState([fields.find(f=>['total_value','revenue','sales'].includes(f))||fields.find(f=>f==='price')||fields[0]])
  const [period,choose]=useState(fields.includes('month')?'month':'')
  const [data,set]=useState<Results>(),[error,warn]=useState(''),[busy,wait]=useState(false)
+ const body=useRef<HTMLDivElement>(null)
+ const [at,stamp]=useState('')
+ const first=data?.summaries[0]
+ const latest=data?.trend[data.trend.length-1]
+ const summary=first?[
+  measures[0]+' averaged '+format(first.mean)+' across '+format(first.n)+' valid '+(first.n===1?'row':'rows')+'. The median was '+format(first.median)+'.',
+  ...data!.summaries.flatMap((s,i)=>s.missing||s.flagged?
+   [measures[i]+': '+format(s.missing)+' missing. '+(s.flagged==null?'Too few values for outlier screening.':'Potential outliers: '+format(s.flagged)+'.')]:[]),
+  ...(latest?['The latest observed month ('+latest.month+') totaled '+format(latest.total)+' for '+measures[0]+
+   (latest.change==null?'. No comparable prior month with a positive total.':', a change of '+format(latest.change)+'% from the previous month.')]:[])
+ ]:[]
+ function download(type:'html'|'json'){
+  if(!data||!body.current)return
+  const content=type==='json'?JSON.stringify({
+   dataset:name,analyzedAt:at,filters:[],measures,period:period||null,summary,
+   definitions:{monthly:'Sum of first measure by calendar month',change:'Percentage vs positive previous calendar month',
+    flagged:'Beyond inclusive quartiles by more than 1.5 IQR, minimum four observations',r:'Pairwise Pearson, zero-based measure indices, minimum three pairs'},
+   limitations:'All rows, blanks excluded per calculation. Months may be partial. No causal or accuracy claims.',...data
+  },null,2):`<!doctype html><html lang="en"><head><meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Analysis report</title><style>
+  body{font:16px/1.55 system-ui;color:#173344;margin:4vw auto;padding:0 4vw;max-width:1000px;overflow-wrap:anywhere}
+  h2,h4{color:#08685d;border-top:2px solid #108572;padding-top:12px;break-after:avoid}
+  h4{font-size:19px;margin-bottom:6px}table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{border-bottom:1px solid #c9d7dd;text-align:right;padding:8px}th:first-child{text-align:left}
+  thead{background:#e4f4ef}tr{break-inside:avoid}.scroll{overflow:auto}
+  @media print{.scroll{overflow:visible}body{font-size:11pt;padding:0}table{font-size:9pt;table-layout:fixed}td,th{padding:4px}}
+  </style></head><body><main>${body.current.innerHTML}</main></body></html>`
+  const url=URL.createObjectURL(new Blob([content],{type:type==='html'?'text/html;charset=utf-8':'application/json'}))
+  const a=document.createElement('a')
+  a.href=url
+  a.download=name+'-analysis-'+at.slice(0,10)+'.'+type
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(url),30000)
+ }
  async function run(){
   wait(true);warn('');set(undefined)
-  try{set(await api('statistics/'+name,{measures,period}))}
+  try{set(await api('statistics/'+name,{measures,period}));stamp(new Date().toISOString())}
   catch(e){warn((e as Error).message)}finally{wait(false)}
  }
  return <section className="stats">
@@ -33,6 +69,13 @@ export default function Statistics({name,fields,api}:Props){
  </fieldset>
  {error&&<p role="alert">{error}</p>}
  {data&&<>
+ <div className="chartControls"><button onClick={()=>download('html')}>Download HTML report</button><button onClick={()=>download('json')}>Download JSON report</button></div>
+ <p>For a PDF, open the HTML file and choose Print, then Save as PDF.</p>
+ <div ref={body}>
+ <h2>Executive summary</h2>
+ <p>Source: {name} | Analysis completed {at} | All rows, no dashboard filters{period&&' | Date field: '+period}</p>
+ <ul>{summary.map((line,i)=><li key={i}>{line}</li>)}</ul>
+ <p>These observations describe the selected data. Source accuracy has not been independently verified. Monthly totals may include partial months.</p>
  <h4>Distribution & outliers</h4>
  <p>Blanks are excluded per measure. Sample spread requires two observations. With four or more, values beyond Q1 − 1.5 × IQR or Q3 + 1.5 × IQR are flagged for review. No rows are removed.</p>
  <div className="scroll"><table><thead><tr><th>Statistic</th>{measures.map(m=><th key={m}>{m}</th>)}</tr></thead>
@@ -53,6 +96,6 @@ export default function Statistics({name,fields,api}:Props){
  {!data.trend.length?<p>No complete monthly observations.</p>:<div className="scroll"><table><thead><tr><th>Month</th><th>Rows</th><th>Total</th><th>Month over month</th></tr></thead>
  <tbody>{data.trend.map(t=><tr key={t.month}><th>{t.month}</th><td>{format(t.n)}</td><td>{format(t.total)}</td><td>{t.change==null?'—':format(t.change)+'%'}</td></tr>)}</tbody></table></div>}
  </>}
- </>}
+ </div></>}
  </section>
 }

@@ -45,3 +45,5 @@ Dashboard builder - frontend build passed, backend 14 passed and 1 skipped. Brow
 Planner - 16 backend tests passed, one skipped. AI mocked. Browser tested monthly and regional previews. Frontend build passed.
 
 Statistics - 18 passed, one skipped. Production build and Edge workflow passed including monthly sum and insufficient pair count.
+
+Report export - production build and Edge passed. Checked downloaded HTML summary and three tables, JSON source, monthly sum and undefined correlation.

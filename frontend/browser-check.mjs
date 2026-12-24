@@ -1,3 +1,4 @@
+import {readFile} from 'node:fs/promises'
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 
@@ -80,6 +81,25 @@ try{
  await visible('— · n=1')
  await visible('Monthly sum of total_value')
  assert.equal(await page.locator('.stats tr').filter({hasText:'2026-02'}).locator('td').nth(1).innerText(),'25')
+ await visible('Executive summary')
+ for(const type of ['HTML','JSON']){
+  const pending=page.waitForEvent('download')
+  await click('Download '+type+' report')
+  const file=await pending
+  const content=await readFile(await file.path(),'utf8')
+  if(type==='JSON'){
+   const report=JSON.parse(content)
+   assert.equal(report.dataset,'olist_processed')
+   assert.equal(report.trend[0].total,25)
+   assert.equal(report.cells[1].r,null)
+  }else{
+   const preview=await browser.newPage()
+   await preview.setContent(content)
+   assert.match(await preview.locator('main').innerText(),/total_value averaged 25 across 1 valid row/)
+   assert.equal(await preview.locator('table').count(),3)
+   await preview.close()
+  }
+ }
  await click('Generate preview')
  await page.getByText('Observed · Sum of total_value by month',{exact:true}).first().waitFor()
  await page.getByText('Observed · Sum of total_value by customer_state',{exact:true}).first().waitFor()

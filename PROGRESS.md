@@ -41,3 +41,5 @@ Dashboard builder supports up to 12 pinned charts and one manually saved layout 
 Dashboard suggestions - preview up to four charts, review observed extremes, then pin and save individually. Local templates or optional AI with prompt and column names.
 
 Statistics and monthly trends - one to five measures, full dataset up to 250,000 rows independent of pin filters. Inclusive quartiles, IQR flags, pairwise Pearson correlations and monthly sums of the first measure.
+
+Statistics reports - Run statistics for an executive summary and standalone HTML or JSON. Use the browser print dialog on HTML to save PDF. Reports use all rows, independent of pin filters.
