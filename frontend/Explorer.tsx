@@ -62,10 +62,48 @@ function ChartEditor({name,fields,api,panel,pin}:Props & {panel?:Panel,pin?:(ite
  {pin&&<button onClick={()=>pin({kind,x,y,method,color,filter_by,value,wide:false})}>Pin chart</button>}
  <input type="color" hidden={!!panel} aria-label="Chart color" value={color} onChange={e=>paint(e.target.value)}/></div>
  <p>{kind==='Scatter'&&data.used>2000?'First 2,000 of ':''}{data.used.toLocaleString()} matching {data.used===1?"row":"rows"} · {data.excluded.toLocaleString()} excluded for blanks</p>
+ {grouped&&<Insight rows={data.rows} measure={measure} x={x}/>}
  <div ref={host} style={{height:350,width:'100%',overflow:'hidden'}}/>
  <details><summary>View chart values</summary><div className="scroll"><table><tbody>{data.rows.map((r,i)=><tr key={i}>{r.map((v,j)=><td key={j}>{v}</td>)}</tr>)}</tbody></table></div></details></>}
  </section>
 }
+function Insight({rows,measure,x}:Pick<Result,'rows'>&{measure:string,x:string}){
+ const values=rows.map(r=>Number(r[1]))
+ if(!values.length||!values.every(Number.isFinite))return null
+ const high=Math.max(...values),low=Math.min(...values)
+ const label=(n:number)=>rows.filter((_,i)=>values[i]===n).map(r=>r[0]).join(', ')
+ return <p><b>Observed · {measure} by {x}</b> {high===low?
+  high.toLocaleString(undefined,{maximumSignificantDigits:10})+' across '+rows.length+' group(s).':
+  <>Highest in {label(high)} ({high.toLocaleString(undefined,{maximumSignificantDigits:10})}). Lowest in {label(low)} ({low.toLocaleString(undefined,{maximumSignificantDigits:10})}).</>}</p>
+}
+
+function Planner({props,pin}:{props:Props,pin?:(item:Panel)=>void}){
+ const [prompt,type]=useState('Monthly sales and revenue by region')
+ const [ai,toggle]=useState(false),[busy,wait]=useState(false)
+ const [draft,set]=useState<Panel[]>([]),[notes,show]=useState<string[]>([])
+ async function generate(){
+  wait(true);set([]);show([])
+  try{
+   const result=await props.api('plan/'+props.name,{prompt,ai})
+   set(result.panels);show(result.notes)
+  }catch(e){show([(e as Error).message])}finally{wait(false)}
+ }
+ return <section>
+ <h3>Dashboard suggestions</h3>
+ <p>Try monthly sales, average reviews by state or row counts by status. Previews use all rows. Shared filters apply after pinning.</p>
+ <fieldset className="chartControls" disabled={busy}>
+ <label>Dashboard prompt<textarea maxLength={600} rows={3} value={prompt} onChange={e=>{type(e.target.value);set([]);show([])}}/></label>
+ <label><input style={{width:18}} type="checkbox" checked={ai} onChange={e=>{toggle(e.target.checked);set([]);show([])}}/>Use AI (sends prompt and column names to OpenAI)</label>
+ <button disabled={!prompt.trim()} onClick={generate}>{busy?'Planning…':'Generate preview'}</button>
+ </fieldset>
+ {notes.map(n=><p key={n}>{n}</p>)}
+ {notes.length>0&&!draft.length&&<p>No charts generated. Check available fields or change the prompt.</p>}
+ <div className="pinGrid">{draft.map((panel,i)=><article key={i}>
+ <ChartEditor {...props} panel={panel} pin={pin}/>
+ </article>)}</div>
+ </section>
+}
+
 type Layout={panels:Panel[],filter_by:string,value:string}
 export default function Explorer(props:Props){
  const [layout,set]=useState<Layout>(),[status,message]=useState(''),[saving,lock]=useState(false)
@@ -96,6 +134,7 @@ export default function Explorer(props:Props){
  }
  return <>
  <ChartEditor {...props} pin={saving||panels.length>=12?undefined:p=>update({panels:[...panels,p]})}/>
+ <Planner props={props} pin={saving||panels.length>=12?undefined:p=>update({panels:[...panels,p]})}/>
  <h3>Dashboard builder · {panels.length}/12</h3>
  <p>Pin charts above. Drag a chart by its title or use the arrows. Saving replaces this dataset’s layout.</p>
  <fieldset className="chartControls" disabled={saving}>

@@ -72,6 +72,10 @@ try{
   await page.locator('.explorer canvas').first().waitFor()
   await visible('1 matching row · 0 excluded for blanks')
  }
+ await click('Generate preview')
+ await page.getByText('Observed · Sum of total_value by month',{exact:true}).first().waitFor()
+ await page.getByText('Observed · Sum of total_value by customer_state',{exact:true}).first().waitFor()
+ await page.getByLabel('Dashboard prompt').fill('Monthly sales')
  await click('Pin chart')
  await click('Pin chart')
  await page.getByLabel('Move later').first().click()

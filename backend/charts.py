@@ -28,7 +28,73 @@ class Layout(BaseModel):
     value: str = Field(default="",max_length=500)
 
 
+class Brief(BaseModel):
+    prompt: str = Field(min_length=1,max_length=600)
+    ai: bool = False
+
+
+def dashboard_plan(fields,brief):
+    import os
+    import re
+    text=brief.prompt.lower()
+    lookup={f.lower():f for f in fields}
+    def first(names):
+        return next((lookup[n] for n in names.split() if n in lookup),None)
+    amount=first("revenue total_value sales sales_amount")
+    dimensions=[
+        ("month", "month year_month"),
+        ("region|state", "region customer_state state"),
+        ("product|categor", "product_category_name_english product_category_name category product"),
+        ("city", "customer_city city"),
+        ("status", "order_status status")]
+    plans=[]
+    notes=[]
+    def add(x,y,method):
+        if x and y and len(plans)<4:
+            plans.append(Panel(x=x,y=y,method=method,kind="Line" if x.lower() in ("month","year_month") else "Bar",
+                color="#108572",wide=False))
+    if brief.ai:
+        if not os.getenv("OPENAI_API_KEY"):
+            raise HTTPException(503,"AI is disabled. Uncheck AI to use local suggestions.")
+        from openai import OpenAI
+        try:
+            with OpenAI(timeout=20,max_retries=0) as client:
+                result=client.chat.completions.create(model="gpt-4o-mini",response_format={"type":"json_object"},messages=[
+                    {"role":"system","content":'Return JSON {"charts":[{"x":"group column","y":"measure column","method":"Sum"}]}. Up to four charts using only supplied columns. Methods Sum, Average or Count (row count only, y=x). Skip unsupported calculations, distinct counts, filters and ratios. Never aggregate identifiers as amounts.'},
+                    {"role":"user","content":json.dumps(dict(fields=fields,request=brief.prompt))}])
+            for row in json.loads(result.choices[0].message.content)["charts"][:4]:
+                if row["x"] in fields and row["y"] in fields and row["method"] in ("Count","Sum","Average"):
+                    add(row["x"],row["y"],row["method"])
+            notes.append("AI proposed these groupings. Check each formula against your request.")
+        except Exception:
+            raise HTTPException(502,"AI planning failed. Try local suggestions.")
+    else:
+        requested=[names for pattern,names in dimensions if re.search(pattern,text)]
+        sales=bool(re.search("sales|revenue",text))
+        if sales and not amount:
+            notes.append("No recognized sales amount column.")
+        for names in requested or [n for _,n in dimensions]:
+            x=first(names)
+            if not x and requested:
+                notes.append("Missing grouping field: "+names.split()[0])
+            if sales:
+                add(x,amount,"Sum")
+            elif "review" in text:
+                add(x,first("review_score rating"),"Average")
+            elif "row" in text or "record" in text:
+                add(x,x,"Count")
+        notes.append("Local templates cover sales sums, average reviews or row counts only. Other metrics, rankings and prompt filters are skipped.")
+    return dict(panels=plans,notes=notes)
+
+
 def install_charts(app,workspace,schema):
+    @app.post("/api/plan/{table}")
+    def plan(table:str,brief:Brief,c=Depends(workspace)):
+        fields=schema(c).get(table)
+        if not fields:
+            raise HTTPException(404,"Unknown dataset.")
+        return dashboard_plan(list(fields),brief)
+
     @app.get("/api/layout/{table}")
     def load(table:str,c=Depends(workspace)):
         if table not in schema(c):

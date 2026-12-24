@@ -37,3 +37,5 @@ P2-02 · Dashboard implemented and tested. Uses account API results, local sessi
 P2-03 · Dashboard visualization. Verified calculations and browser rendering. Chart-local filters, scatter capped at 2000. See git log -1 -- backend/charts.py.
 
 Dashboard builder supports up to 12 pinned charts and one manually saved layout per dataset.
+
+Dashboard suggestions - preview up to four charts, review observed extremes, then pin and save individually. Local templates or optional AI with prompt and column names.

@@ -41,3 +41,5 @@ P2-02 · Edge passed empty dashboard, numeric quality checks, dataset switching,
 P2-03 · 14 tests passed, opt-in large upload skipped. Edge rendered six filtered charts and passed mobile overflow check. PNG download untested.
 
 Dashboard builder - frontend build passed, backend 14 passed and 1 skipped. Browser workflow passed with two pins, arrow and width controls, shared filter, save, reload and mobile overflow check.
+
+Planner - 16 backend tests passed, one skipped. AI mocked. Browser tested monthly and regional previews. Frontend build passed.
