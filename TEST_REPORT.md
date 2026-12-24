@@ -39,3 +39,5 @@ P2-01 · Headless Edge passed registration, two CSVs, SQL join 118, rename, relo
 P2-02 · Edge passed empty dashboard, numeric quality checks, dataset switching, Olist sales by state and 390px width. Temporary reference CSV totals 15843553.24, 98666 orders and 160.58 average.
 
 P2-03 · 14 tests passed, opt-in large upload skipped. Edge rendered six filtered charts and passed mobile overflow check. PNG download untested.
+
+Dashboard builder - frontend build passed, backend 14 passed and 1 skipped. Browser workflow passed with two pins, arrow and width controls, shared filter, save, reload and mobile overflow check.

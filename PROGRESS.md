@@ -35,3 +35,5 @@ P2-01 · High · Navigation and processing gate verified using temporary data. S
 P2-02 · Dashboard implemented and tested. Uses account API results, local session history and sampled quality indicators. See git log -1 -- frontend/Dashboard.tsx.
 
 P2-03 · Dashboard visualization. Verified calculations and browser rendering. Chart-local filters, scatter capped at 2000. See git log -1 -- backend/charts.py.
+
+Dashboard builder supports up to 12 pinned charts and one manually saved layout per dataset.

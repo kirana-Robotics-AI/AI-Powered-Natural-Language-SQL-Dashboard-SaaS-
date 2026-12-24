@@ -153,7 +153,7 @@ def remove_datasets(request: Removal, account=Depends(user), c=Depends(workspace
                 raise HTTPException(409, "Workspace changed. Refresh and review the datasets again.")
             private = {name for name, in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             if "_studio" in private:
-                c.executemany("DELETE FROM _studio WHERE kind='types' AND name=?",[(n,) for n in names])
+                c.executemany("DELETE FROM _studio WHERE kind IN ('types','layout') AND name=?",[(n,) for n in names])
                 for name, body in c.execute("SELECT name,body FROM _studio WHERE kind='version'").fetchall():
                     entry = json.loads(body)
                     if name in names:

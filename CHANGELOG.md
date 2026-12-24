@@ -35,3 +35,5 @@ P2-01 · Dedicated workspace navigation, file drop area and isolated Edge workfl
 P2-02 · Analytics dashboard with dataset quality, recent files, session queries and Olist KPIs.
 
 P2-03 · Added ECharts explorer, six chart types, field controls, exact filters and PNG export.
+
+Added chart pinning, drag and arrow reordering, half/full width and shared exact filters. Restore individual filters to undo the shared override.

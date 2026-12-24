@@ -1,4 +1,5 @@
 from typing import Literal
+import json
 import time
 import sqlite3
 
@@ -16,7 +17,37 @@ class Chart(BaseModel):
     value: str=Field(default="",max_length=500)
 
 
+class Panel(Chart):
+    color: str = Field(pattern=r"^#[a-fA-F0-9]{6}$")
+    wide: bool
+
+
+class Layout(BaseModel):
+    panels: list[Panel] = Field(max_length=12)
+    filter_by: str = ""
+    value: str = Field(default="",max_length=500)
+
+
 def install_charts(app,workspace,schema):
+    @app.get("/api/layout/{table}")
+    def load(table:str,c=Depends(workspace)):
+        if table not in schema(c):
+            raise HTTPException(404,"Unknown dataset.")
+        row=c.execute("SELECT body FROM _studio WHERE kind='layout' AND name=?",(table,)).fetchone()
+        return json.loads(row[0]) if row else Layout(panels=[])
+
+    @app.post("/api/layout/{table}")
+    def save(table:str, layout:Layout,c=Depends(workspace)):
+        with c:
+            c.execute("BEGIN IMMEDIATE")
+            fields=schema(c).get(table,[])
+            if not fields or (layout.filter_by and layout.filter_by not in fields) or any(
+                    p.x not in fields or p.y not in fields or (p.filter_by and p.filter_by not in fields)
+                    for p in layout.panels):
+                raise HTTPException(422,"Check your dataset and chart fields.")
+            c.execute("INSERT OR REPLACE INTO _studio VALUES('layout',?,?)",(table,layout.model_dump_json()))
+        return layout
+
     @app.post("/api/chart/{table}")
     def chart(table:str, q:Chart, c=Depends(workspace)):
         fields=schema(c).get(table,[])
