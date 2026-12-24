@@ -45,3 +45,5 @@ Statistics and monthly trends - one to five measures, full dataset up to 250,000
 Statistics reports - Run statistics for an executive summary and standalone HTML or JSON. Use the browser print dialog on HTML to save PDF. Reports use all rows, independent of pin filters.
 
 Business analysis - processed item datasets up to 250,000 rows. Counts distinct orders per unique customer, compares consecutive months, ranks products and reconciles category and state changes. All statuses included.
+
+Forecasts use trailing three-month averages and rolling evaluation through the selected cutoff. Nine consecutive months with two or more distinct orders each are required. Anomaly screening starts at ten months. Confirm data coverage separately.

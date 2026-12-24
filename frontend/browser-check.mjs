@@ -75,6 +75,7 @@ try{
  }
  await click('Analyze customers and products')
  await visible('Top products by item value')
+ await visible('Select a cutoff with nine consecutive months of at least two orders each. Check missing or partial months.')
  await visible('No data for 2026-01. Retention and period changes are unavailable.')
  assert.match(await page.locator('.stats').first().innerText(),/Average order value 25.00/)
  await click('Add measure')
@@ -128,7 +129,8 @@ try{
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
  await page.locator('input[accept=".csv"]').setInputFiles([
   csv('periods.csv','order_id,order_item_id,customer_unique_id,month,total_value,product_id,product_category_name,customer_state\na,1,u,2025-01,10,p,books,SP\nb,1,u,2026-01,30,p,books,SP\nc,1,u,2026-02,50,p,books,SP\n'),
-  csv('extra.csv','id,qty\n001,2\n')])
+  csv('forecast.csv','order_id,order_item_id,customer_unique_id,month,total_value,product_id,product_category_name,customer_state\n'+
+   Array.from({length:20},(_,i)=>[i+1,1,'u','2025-'+String(Math.floor(i/2)+1).padStart(2,'0'),i>=18?200:50,'p','books','SP'].join(',')).join('\n'))])
  await click('Import & process 2 files')
  await visible('What stands out in periods')
  await click('Dashboard')
@@ -146,6 +148,13 @@ try{
  await page.getByLabel('Comparison month').selectOption('2026-01')
  await visible('Purchase frequency · 2026-01')
  await visible('30.00')
+ await page.getByLabel('Dashboard dataset').selectOption('forecast')
+ await click('Analyze customers and products')
+ await visible('1 of 1 screened months flagged for review.')
+ await visible('200.00')
+ await page.getByLabel('Comparison month').selectOption('2025-09')
+ await visible('One more month is needed for anomaly screening.')
+ assert.match(await page.locator('.stats').first().innerText(),/Estimated item value for 2025-10: 100.00/)
  await click('Sign out · sandbox')
  await visible('Welcome back')
  assert.deepEqual(errors,[])

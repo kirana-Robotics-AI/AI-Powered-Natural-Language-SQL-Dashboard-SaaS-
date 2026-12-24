@@ -6,6 +6,7 @@ from datetime import date
 from fastapi import Depends, HTTPException
 from pydantic import BaseModel
 from .query_types import number
+from .outlook import outlook
 
 FIELDS = "order_id order_item_id customer_unique_id month total_value product_id product_category_name customer_state".split()
 
@@ -24,6 +25,7 @@ def analyze_items(rows, selected=""):
     seen, orders = set(), {}
     buyers = defaultdict(set)
     totals = Counter()
+    monthly = Counter()
     groups = [defaultdict(Counter) for _ in range(3)]
     for i, row in enumerate(rows):
         if i >= 250000:
@@ -44,6 +46,7 @@ def analyze_items(rows, selected=""):
             except ValueError:
                 raise HTTPException(422, "Expected a YYYY-MM month on every item.")
         months.add(month)
+        monthly[month] += Decimal(value)
         month = period(month)
         amount = Decimal(value)
         totals[month] += amount
@@ -82,6 +85,8 @@ def analyze_items(rows, selected=""):
         result.update(retained=len(buyers[previous] & buyers[month]),base=len(buyers[previous]),
                       prior=totals[previous],priorVolume=counts[previous],
                       delta=totals[month]-totals[previous],drivers=drivers)
+    cutoff = max(months) if month=="all" else month+"-12" if len(month)==4 else month
+    result["outlook"] = outlook(monthly, Counter(stamp for _,stamp in orders.values()), cutoff)
     return result
 
 

@@ -1,7 +1,12 @@
 import {useState} from 'react'
 
 type Amount=number|string
+type Outlook={reason:string}|{
+ start:string,end:string,target:string,estimate:number,mae:number,tests:number,screened:number,
+ flags:{month:string,actual:number,estimate:number}[]
+}
 type Report={
+ outlook:Outlook
  months:string[],month:string,previous:string,segments:number[],customers:number,orders:number,
  overall:Amount,active:number,amount:Amount,volume:number,products:[string,Amount][],
  retained?:number,base?:number,prior?:Amount,priorVolume?:number,delta?:Amount,
@@ -9,6 +14,25 @@ type Report={
 }
 const money=(n:Amount)=>Number(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
 const percent=(a:number,b:number)=>(100*a/b).toFixed(2)+'%'
+
+function Forecast({result}:{result:Outlook}){
+ return <>
+ <h4>Next-month forecast & unusual months</h4>
+ <p>Uses history through the selected month or the last available month of the selected year. Choose the last complete month. Earlier years may contribute to the forecast.</p>
+ {'reason' in result?<p>{result.reason}</p>:<>
+ <p>Estimated item value for {result.target}: <strong>{money(result.estimate)}</strong></p>
+ <p>Mean absolute error: <b>{money(result.mae)}</b> over {result.tests} historical predictions. This measures past errors, not a guaranteed range.</p>
+ <p>History: {result.start} to {result.end}. Each prediction averages the preceding three monthly totals. This baseline does not adjust for seasonality or incomplete months.</p>
+ {result.screened===0?<p>One more month is needed for anomaly screening.</p>:<>
+ <p>{result.flags.length} of {result.screened} screened months flagged for review.</p>
+ {result.flags.length>0&&<div className="scroll"><table><thead><tr><th>Month</th><th>Actual</th><th>Estimate</th><th>Difference</th></tr></thead>
+ <tbody>{result.flags.map(f=><tr key={f.month}><th>{f.month}</th><td>{money(f.actual)}</td><td>{money(f.estimate)}</td><td>{money(f.actual-f.estimate)}</td></tr>)}</tbody></table></div>}
+ <details><summary>How months are flagged</summary>
+ <p>We compare each actual minus estimated value with the median of the previous 6 to 12 errors. A difference above 4.5 median absolute deviations and half a cent triggers review. Changes in coverage can also cause flags.</p></details>
+ </>}
+ </>}
+ </>
+}
 
 export default function Business({name,fields,api}:{name:string,fields:string[],api:(path:string,body?:object)=>Promise<Report>}){
  const [data,set]=useState<Report>(),[busy,wait]=useState(false),[error,warn]=useState('')
@@ -52,6 +76,7 @@ export default function Business({name,fields,api}:{name:string,fields:string[],
  {data.drivers.map((rows,i)=><div className="scroll" key={i}><table><thead><tr><th>{i?'Customer state':'Product category'}</th><th>{data.previous}</th><th>{data.month}</th><th>Change</th></tr></thead>
  <tbody>{rows.map(([key,a,b,d],j)=><tr key={j}><th>{key}</th><td>{money(a)}</td><td>{money(b)}</td><td>{money(d)}</td></tr>)}</tbody></table></div>)}
  </>:<p>No data for {data.previous}. Retention and period changes are unavailable.</p>}
+ <Forecast result={data.outlook}/>
  <h4>Top products by item value</h4>
  <div className="scroll"><table><thead><tr><th>Product ID</th><th>{data.month}</th></tr></thead>
  <tbody>{data.products.map(([key,value])=><tr key={key}><th>{key}</th><td>{money(value)}</td></tr>)}</tbody></table></div>
