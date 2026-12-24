@@ -15,6 +15,12 @@ class Comparison(BaseModel):
 
 
 def analyze_items(rows, selected=""):
+    months = set()
+    def period(stamp):
+        if selected == "all":
+            return "all"
+        return stamp[:4] if len(selected)==4 else stamp
+
     seen, orders = set(), {}
     buyers = defaultdict(set)
     totals = Counter()
@@ -30,13 +36,15 @@ def analyze_items(rows, selected=""):
             raise HTTPException(422, "An order has conflicting customers or months.")
         if not number.fullmatch(value):
             raise HTTPException(422, "Check missing or nonnumeric total_value entries.")
-        if month not in totals:
+        if month not in months:
             try:
                 if len(month)!=7 or month[4]!='-':
                     raise ValueError
                 date.fromisoformat(month+"-01")
             except ValueError:
                 raise HTTPException(422, "Expected a YYYY-MM month on every item.")
+        months.add(month)
+        month = period(month)
         amount = Decimal(value)
         totals[month] += amount
         buyers[month].add(buyer)
@@ -47,14 +55,19 @@ def analyze_items(rows, selected=""):
     month = selected or max(totals)
     if month not in totals:
         raise HTTPException(422, "Choose an available month.")
-    year, m = map(int, month.split("-"))
-    previous = f"{year-int(m==1):04}-{m-1 or 12:02}"
-    frequency = Counter(b for b,_ in orders.values())
-    counts = Counter(m for _,m in orders.values())
+    if month == "all":
+        previous = ""
+    elif len(month)==4:
+        previous = f"{int(month)-1:04}"
+    else:
+        year, m = map(int, month.split("-"))
+        previous = f"{year-int(m==1):04}-{m-1 or 12:02}"
+    frequency = Counter(b for b,stamp in orders.values() if period(stamp)==month)
+    counts = Counter(period(stamp) for _,stamp in orders.values())
     segments = [sum(n==1 for n in frequency.values()),sum(n==2 for n in frequency.values()),
                 sum(n>=3 for n in frequency.values())]
-    result = dict(months=sorted(totals,reverse=True),month=month,previous=previous,
-                  overall=sum(totals.values()),segments=segments,customers=len(frequency),orders=len(orders),
+    result = dict(months=sorted(months,reverse=True),month=month,previous=previous,
+                  overall=totals[month],segments=segments,customers=len(frequency),orders=counts[month],
                   active=len(buyers[month]),amount=totals[month],volume=counts[month],
                   products=groups[0][month].most_common(10))
     if previous in totals:

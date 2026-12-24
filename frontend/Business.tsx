@@ -21,29 +21,37 @@ export default function Business({name,fields,api}:{name:string,fields:string[],
  return <section className="stats">
  <h3>Customer & product performance</h3>
  {missing.length?<p>Choose a processed item dataset. Missing fields: {missing.join(', ')}.</p>:<>
- <p>Uses all order statuses and all rows in {name}, independent of dashboard filters. Item value is total_value, including freight in the Olist workflow. Limit 250,000 items.</p>
+ <p>Uses all order statuses for the selected period in {name}, independent of dashboard filters. Item value is total_value, including freight in the Olist workflow. Limit 250,000 items.</p>
  <div className="chartControls">
- <button disabled={busy} onClick={()=>run()}>{busy?'Analyzing...':'Analyze customers and products'}</button>
- {data&&<label>Comparison month<select disabled={busy} value={data.month} onChange={e=>run(e.target.value)}>{data.months.map(m=><option key={m}>{m}</option>)}</select></label>}
+ <button disabled={busy} onClick={()=>run(data?.month)}>{busy?'Analyzing...':'Analyze customers and products'}</button>
+ {data&&<>
+ <label>Year<select aria-label="Business year" disabled={busy} value={data.month.slice(0,4)} onChange={e=>run(e.target.value)}>
+ <option value="all">All years</option>
+ {[...new Set(data.months.map(m=>m.slice(0,4)))].map(y=><option key={y}>{y}</option>)}
+ </select></label>
+ {data.month!=='all'&&<label>Comparison month<select aria-label="Comparison month" disabled={busy} value={data.month} onChange={e=>run(e.target.value)}>
+ <option value={data.month.slice(0,4)}>Full year</option>
+ {data.months.filter(m=>m.startsWith(data.month.slice(0,4))).map(m=><option key={m}>{m}</option>)}</select></label>}
+ </>}
  </div>
  {error&&<p role="alert">{error}</p>}
  {data&&!busy&&<>
- <h4>Purchase frequency across all months</h4>
- <p>{data.customers.toLocaleString()} unique customers placed {data.orders.toLocaleString()} distinct orders. Overall average order value: <b>{money(Number(data.overall)/data.orders)}</b>. Repeat purchase rate: {percent(data.segments[1]+data.segments[2],data.customers)}.</p>
+ <h4>Purchase frequency · {data.month==='all'?'All years':data.month}</h4>
+ <p>{data.customers.toLocaleString()} unique customers placed {data.orders.toLocaleString()} distinct orders. Selected period average order value: <b>{money(Number(data.overall)/data.orders)}</b>. Repeat purchase rate: {percent(data.segments[1]+data.segments[2],data.customers)}.</p>
  <div className="scroll"><table><thead><tr><th>Orders per customer</th><th>Customers</th><th>Share</th></tr></thead>
  <tbody>{data.segments.map((n,i)=><tr key={i}><th>{['One','Two','Three or more'][i]}</th><td>{n.toLocaleString()}</td><td>{percent(n,data.customers)}</td></tr>)}</tbody></table></div>
- <h4>Performance in {data.month}</h4>
+ <h4>Performance · {data.month==='all'?'All years':data.month}</h4>
  <p>{data.active.toLocaleString()} active customers · {data.volume.toLocaleString()} orders · Total item value {money(data.amount)} · Average order value {money(Number(data.amount)/data.volume)}</p>
- {data.volume===1&&<p role="alert"><strong>Only one order in this month.</strong> Check coverage or select another month before drawing conclusions.</p>}
- <p>Months may be incomplete. Compare coverage before interpreting changes.</p>
- {data.drivers?<>
+ {data.volume===1&&<p role="alert"><strong>Only one order in this period.</strong> Check coverage or select another period before drawing conclusions.</p>}
+ <p>Periods may be incomplete. Compare coverage before interpreting changes.</p>
+  {data.month==='all'?null:data.drivers?<>
  <p>Retention from {data.previous}: <b>{percent(data.retained!,data.base!)}</b> ({data.retained} of {data.base} previous customers ordered again).</p>
  <p>Item value changed by <b>{money(data.delta!)}</b> from {money(data.prior!)}. Previous orders: {data.priorVolume}. Previous average order value: {money(Number(data.prior)/data.priorVolume!)}.</p>
  <h4>What contributed to the change?</h4>
  <p>Each table independently breaks down the same change by absolute impact. These amounts show where value changed. They cannot establish why.</p>
  {data.drivers.map((rows,i)=><div className="scroll" key={i}><table><thead><tr><th>{i?'Customer state':'Product category'}</th><th>{data.previous}</th><th>{data.month}</th><th>Change</th></tr></thead>
  <tbody>{rows.map(([key,a,b,d],j)=><tr key={j}><th>{key}</th><td>{money(a)}</td><td>{money(b)}</td><td>{money(d)}</td></tr>)}</tbody></table></div>)}
- </>:<p>No data for {data.previous}. Retention and monthly changes are unavailable.</p>}
+ </>:<p>No data for {data.previous}. Retention and period changes are unavailable.</p>}
  <h4>Top products by item value</h4>
  <div className="scroll"><table><thead><tr><th>Product ID</th><th>{data.month}</th></tr></thead>
  <tbody>{data.products.map(([key,value])=><tr key={key}><th>{key}</th><td>{money(value)}</td></tr>)}</tbody></table></div>
