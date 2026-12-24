@@ -49,3 +49,5 @@ Business analysis - processed item datasets up to 250,000 rows. Counts distinct 
 Forecasts use trailing three-month averages and rolling evaluation through the selected cutoff. Nine consecutive months with two or more distinct orders each are required. Anomaly screening starts at ten months. Confirm data coverage separately.
 
 Database snapshots - SQLite file and allowlisted PostgreSQL and MySQL endpoints. See LOCAL.md for configuration.
+
+Connection manager - account-specific MySQL and PostgreSQL profiles, optional encrypted password storage, custom public endpoints, approved private endpoints and recent activity. See LOCAL.md.

@@ -3,6 +3,7 @@ import csv
 import os
 import re
 import sqlite3
+import socket
 import tempfile
 import time
 from contextlib import closing, contextmanager
@@ -10,6 +11,7 @@ from pathlib import Path
 
 from fastapi import Depends, File, Form, HTTPException, UploadFile
 
+from .connections import credentials, endpoint, install_connections, log_access
 from .storage import FILE_BYTES, ingest
 
 
@@ -42,14 +44,15 @@ def source(kind, upload, work, server, database, login, password):
                       if r[2]=="table" and not r[1].lower().startswith("sqlite_")]
             yield tables, conn.cursor(), '"', ""
         return
-    if kind not in ("PostgreSQL","MySQL") or server not in servers(kind):
-        raise HTTPException(400, "Choose a configured database server.")
+    address = endpoint(kind, server, servers(kind))
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,63}",database) or not login or not password:
         raise HTTPException(400, "Enter a database name, read-only user and password.")
     host, port = server.split(":")
     settings = dict(host=host,port=int(port),user=login,password=password,connect_timeout=6)
     if kind == "PostgreSQL":
         import psycopg
+        if address:
+            settings["hostaddr"] = address
         with psycopg.connect(**settings,dbname=database,sslmode="verify-full",
                              sslrootcert=os.getenv("STUDIO_DB_CA","system"),
                              options="-c default_transaction_read_only=on -c statement_timeout=30000") as conn:
@@ -58,8 +61,16 @@ def source(kind, upload, work, server, database, login, password):
             yield [r[0] for r in tables], conn.cursor(name="snapshot"), '"', 'public.'
     else:
         import pymysql
-        with pymysql.connect(**settings,database=database,read_timeout=30,local_infile=False,
-                             ssl_ca=os.getenv("STUDIO_DB_CA"),ssl_verify_cert=True,ssl_verify_identity=True) as conn:
+        mysql = pymysql.connect(**settings,defer_connect=bool(address),database=database,read_timeout=30,local_infile=False,
+                             ssl_ca=os.getenv("STUDIO_DB_CA"),ssl_verify_cert=True,ssl_verify_identity=True)
+        if address:
+            sock = socket.create_connection((address,int(port)),timeout=6)
+            try:
+                mysql.connect(sock=sock)
+            except Exception:
+                sock.close()
+                raise
+        with mysql as conn:
             with conn.cursor() as cur:
                 cur.execute("SHOW SESSION STATUS LIKE 'Ssl_cipher'")
                 if not (cur.fetchone() or ("",""))[1]:
@@ -71,6 +82,8 @@ def source(kind, upload, work, server, database, login, password):
 
 
 def install_sources(app, user, db, schema):
+    install_connections(app,user,db,servers)
+
     @app.get("/api/servers")
     def configured(kind:str="", account=Depends(user)):
         return servers(kind)
@@ -78,7 +91,16 @@ def install_sources(app, user, db, schema):
     @app.post("/api/source")
     def snapshot(kind:str=Form(), upload:UploadFile|None=File(None), server:str=Form(""),
                  database:str=Form(""), login:str=Form(""), password:str=Form(""),
-                 table:str=Form(""), destination:str=Form(""), account=Depends(user)):
+                 table:str=Form(""), destination:str=Form(""), profile:str=Form(""), account=Depends(user)):
+        if kind=="SQLite":
+            return execute(kind,upload,server,database,login,password,table,destination,account)
+        if profile:
+            server,database,login,password=credentials(db,account[0],profile,kind,password)
+        action="Import" if destination else "Preview" if table else "Test"
+        with log_access(db,account[0],profile,action):
+            return execute(kind,upload,server,database,login,password,table,destination,account)
+
+    def execute(kind,upload,server,database,login,password,table,destination,account):
         if destination and (not re.fullmatch("[a-z][a-z0-9_]{0,62}",destination)
                             or destination.startswith("sqlite_")):
             raise HTTPException(400,"Choose a lowercase dataset name starting with a letter.")

@@ -52,7 +52,35 @@ For SQLite choose a consistent standalone backup, including committed changes
 from any write-ahead log. The browser sends it for each step. The server reads
 a temporary copy and discards it at the end of each request.
 
-For PostgreSQL or MySQL, configure trusted endpoints before launching the app.
+For PostgreSQL or MySQL, choose Custom host and enter a public DNS name or
+IPv4 address and a port from 1024 through 65535. The app server must be able
+to reach the database. The selected hostname must match the TLS certificate.
+For a database on a laptop, localhost refers to the app host. Running this
+app remotely does not create a tunnel into the laptop.
+
+Use a dedicated account with SELECT access only on the required tables.
+Choose Test & discover tables to validate access. Save connection stores a
+named profile for your account without testing the login. To change a saved
+profile create a replacement and delete the old profile. Imported snapshots
+remain after deletion. Recent database activity shows the last 20 operations.
+The service retains up to 100 events per account and permits 30 attempts per
+minute per account.
+
+Remember encrypted password is optional. Without it, enter the password each
+time you select a profile. Profile names, hostnames, usernames and database
+names are stored as metadata. Only saved passwords are encrypted. Development
+uses a generated Fernet key in .local-data/connections.key. Keep the key and
+data private. An attacker with both can decrypt the passwords. For hosted use
+supply STUDIO_CONNECTION_KEY from a separate secrets manager before saving
+passwords. Use a persistent Fernet key. Changing it requires re-entering saved
+passwords. Use HTTPS before remote access.
+
+For administrator-approved servers, including private databases, configure
+trusted endpoints before launching the app. Do not allow untrusted users to
+configure the server environment. The list is shared by all accounts.
+Set STUDIO_CUSTOM_DATABASES=0 to restrict connections to the approved list.
+Use network egress controls for shared deployments.
+
 These examples are placeholders. Use names matching the server certificates.
 
 ```powershell
@@ -62,10 +90,6 @@ $env:STUDIO_DB_CA = "C:\certs\database-ca.pem"
 .api-env\Scripts\python.exe -m uvicorn backend.api:app --host 127.0.0.1 --port 18747
 ```
 
-The endpoint list is shared by signed-in users. Set it to an empty string to disable
-network imports. Use a dedicated account with SELECT access only on approved
-tables. Enter credentials in the local form. The app sends them per request
-and does not save them in the workspace. Use HTTPS before remote access.
 Both drivers require verified TLS. PostgreSQL discovery covers public only.
 MySQL uses the selected database. No views or arbitrary source SQL are accepted.
 

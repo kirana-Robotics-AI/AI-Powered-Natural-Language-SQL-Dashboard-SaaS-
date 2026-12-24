@@ -53,3 +53,5 @@ Business analysis - 20 passed, one skipped. Edge and production build passed. Te
 Forecast - 22 backend tests passed and one skipped. Edge and production build passed. Checked historical cutoff, insufficient coverage, anomaly flag and year rollover.
 
 Database imports - build and Edge SQLite workflow passed. 25 backend tests passed, one skipped. PostgreSQL and MySQL setup tested with mocks only.
+
+Connection manager - 29 backend tests passed, 1 skipped. Production build and Edge workflow passed. Tested profile access, encryption, deletion, history, host checks and mocked drivers. No live external database login.
