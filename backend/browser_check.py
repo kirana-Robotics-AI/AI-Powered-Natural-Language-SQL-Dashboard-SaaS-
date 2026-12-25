@@ -18,6 +18,14 @@ def main():
     with tempfile.TemporaryDirectory() as tmp, socket.socket() as sock:
         api.data = Path(tmp)
         import sqlite3
+        import openpyxl
+        import duckdb
+        book=openpyxl.Workbook()
+        book.active.append(["sku","qty"])
+        book.active.append(["001",7])
+        book.save(api.data/"stock.xlsx")
+        with duckdb.connect() as d:
+            d.execute("COPY (SELECT 42 AS amount) TO ? (FORMAT PARQUET)",[str(api.data/"payments.parquet")])
         fixture = api.data / "fixture.sqlite"
         conn = sqlite3.connect(fixture)
         conn.execute("CREATE TABLE inventory(sku TEXT, units INTEGER)")
@@ -34,7 +42,7 @@ def main():
                     break
                 time.sleep(.05)
             assert server.started
-            subprocess.run(["node","browser-check.mjs",str(sock.getsockname()[1]), str(fixture)],
+            subprocess.run(["node","browser-check.mjs",str(sock.getsockname()[1]), str(fixture),str(api.data/"stock.xlsx"),str(api.data/"payments.parquet")],
                            cwd=api.root/"frontend", check=True, timeout=90)
         finally:
             server.should_exit=True

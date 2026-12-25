@@ -33,3 +33,13 @@ APP-01 accelerates phases 5–7. Prioritize application features before AWS. Hos
 16–19. Basic charts, browser print and JSON. Add configurable dashboard canvas, evidence-linked assistant and formatted exports.
 20–23. Forecasting, jobs, shared workspaces, authorization and production governance remain open. Keep local data isolated by account.
 24–26. React and FastAPI modules with SQLite and API tests. Add browser regression and performance coverage before scaling. No deployment.
+
+## Proposed remaining AWS portfolio demo phases after file imports
+
+1. S3 imports and object storage.
+2. Docker packaging and environment configuration.
+3. Automated CI, security review and real connection checks.
+4. AWS deployment with Terraform, EC2, HTTPS and restricted permissions.
+5. Monitoring, backups, recovery checks and portfolio walkthrough.
+
+This demo scope leaves advanced collaboration, workflow automation, semantic modelling and broader analytics requirements for later releases. Deployment and spending remain pending approval.

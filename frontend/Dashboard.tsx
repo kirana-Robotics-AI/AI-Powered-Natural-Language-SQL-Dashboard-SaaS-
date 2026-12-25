@@ -47,8 +47,8 @@ export function Dashboard({api,tables,initial,inspect,upload,manage,history}:Pro
  },[name,axis,business])
  if(!Object.keys(tables).length)return <section className="welcome">
   <Database/><h2>Bring your first dataset into the workspace</h2>
-  <p>Import a CSV or folder to see row counts, missing values and duplicate records.</p>
-  <button onClick={upload}><Upload/> Import CSV files</button></section>
+  <p>Import files or a folder to see row counts, missing values and duplicate records.</p>
+  <button onClick={upload}><Upload/> Import data files</button></section>
  const cards=sales?{'Total order value':number(sales.amount),'Unique orders':number(sales.orders),'Average order value':number(sales.amount/sales.orders)}:
  {'Dataset rows':profile?number(profile.total):'—','Columns':columns.length,'Workspace datasets':Object.keys(tables).length}
  const bars:[string,number][]=sales?sales.groups.map(([key,n])=>[key??'Missing',n]):

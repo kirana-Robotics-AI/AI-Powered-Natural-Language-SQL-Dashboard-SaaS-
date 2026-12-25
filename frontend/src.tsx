@@ -98,9 +98,9 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  function send(item:ImportItem){
   return new Promise<number>((resolve,reject)=>{
    const xhr=new XMLHttpRequest()
-   xhr.open('POST','/api/import/'+item.name)
+   xhr.open('POST','/api/import/'+item.name+'?format='+item.file.name.split('.').pop()?.toLowerCase())
    xhr.setRequestHeader('X-Studio','1')
-   xhr.setRequestHeader('Content-Type','text/csv')
+   xhr.setRequestHeader('Content-Type','application/octet-stream')
    xhr.responseType='json'
    track('Uploading '+item.name)
    xhr.upload.onprogress=e=>track(item.name+' · '+Math.floor(100*e.loaded/item.file.size)+'% uploaded')
@@ -113,7 +113,7 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  const [batch,queue]=useState<ImportItem[]>([])
  function selectFiles(files:File[]){
   const added=collect(files,batch,Object.keys(space.tables))
-  if(!added.length){alert('No CSV files found.');return}
+  if(!added.length){alert('No supported files found.');return}
   queue([...batch,...added])
  }
  const issue=(item:ImportItem)=>validate(item,batch,space.tables)
@@ -194,12 +194,12 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
    else {inspect(name);await summarize(name)}
  }}/>}
  {panel==='Import data'&&<section className="dropZone" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!busy)selectFiles(Array.from(e.dataTransfer.files))}}>
- <Upload/><h2>Drop CSV files here</h2>
- <p>Choose individual files or a folder with subfolders. Review table names before processing.</p>
- <div className="uploadActions"> <label className="upload"><Upload/> Add CSV folder<input hidden multiple ref={node=>{node?.setAttribute('webkitdirectory','')}} disabled={busy} type="file" onChange={e=>{
+ <Upload/><h2>Drop data files here</h2>
+ <p>CSV, Excel (.xlsx or .xls), JSON, JSON Lines and Parquet. Excel uses the first worksheet and cached formula values. JSON and Parquet require flat records. Review table names before processing.</p>
+ <div className="uploadActions"> <label className="upload"><Upload/> Add folder<input hidden multiple ref={node=>{node?.setAttribute('webkitdirectory','')}} disabled={busy} type="file" onChange={e=>{
  selectFiles(Array.from(e.target.files??[]));e.target.value=''
  }}/></label>
- <label className="upload"><Upload/> Add CSV files<input hidden multiple disabled={busy} type="file" accept=".csv" onChange={e=>{
+ <label className="upload"><Upload/> Add files<input hidden multiple disabled={busy} type="file" accept=".csv,.xlsx,.xls,.json,.jsonl,.ndjson,.parquet" onChange={e=>{
  selectFiles(Array.from(e.target.files??[]));e.target.value=''
  }}/></label>
 </div>
@@ -213,10 +213,10 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  {editing&&<form style={{width:'100%',marginTop:15}} onSubmit={e=>{e.preventDefault();submitRename()}}>
  <label>Rename {editing}<input autoFocus required value={newName} onFocus={e=>e.target.select()} onChange={e=>typeName(e.target.value)}/></label>
  <p aria-live="polite">SQL table name · <b>{target||'—'}</b> {problem}</p>
- <p>Your original CSV stays unchanged. Update saved SQL manually. This clears this tab’s query history.</p>
+ <p>Your original file stays unchanged. Update saved SQL manually. This clears this tab’s query history.</p>
  <button disabled={busy||!!problem}>Save name</button><button type="button" className="plain" onClick={()=>rename('')}>Cancel</button></form>}
  {!editing&&notice&&<p role="status">{notice}</p>}
- <div className="scroll"><table><thead><tr>{['Dataset','Rows','Columns','CSV size','Parquet','Stored','Actions'].map(x=><th key={x}>{x}</th>)}</tr></thead>
+ <div className="scroll"><table><thead><tr>{['Dataset','Rows','Columns','Normalized size','Parquet','Stored','Actions'].map(x=><th key={x}>{x}</th>)}</tr></thead>
  <tbody>{catalog.items.filter(x=>x.name.includes(filter.trim().toLowerCase())).map(x=><tr key={x.name}>
  <td><button className="plain" onClick={()=>{setCatalog(undefined);inspect(x.name)}}>{x.name}</button></td>
  <td>{x.rows.toLocaleString()}</td><td>{x.columns}</td><td>{bytes(x.original)}</td><td>{bytes(x.parquet)}</td><td>{x.stored?new Date(x.stored).toLocaleString():'—'}</td>
@@ -225,9 +225,9 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  <p>Select a dataset name to preview it. Stored shows the Parquet file timestamp. A dash means unavailable. CSV exports use current table headers and values. Open untrusted files as text to avoid spreadsheet formulas.</p>
  </section>}
  {panel==="Import data"&&batch.length>0&&<section className="box imports">
- <div className="row"><Upload/> CSV import · {batch.length-pending.length} of {batch.length} imported
+ <div className="row"><Upload/> File import · {batch.length-pending.length} of {batch.length} imported
  <button className="plain" disabled={busy} onClick={()=>queue([])}>{pending.length?'Clear list':'Done'}</button></div>
- <p>One table per file. Up to 500 MB per CSV. Use Add CSV files to include more.</p>
+ <p>One table per file. Up to 500 MB per file and converted table. Use Add files to include more.</p>
  {batch.map((item,index)=><div className="fileRow" key={index}>
  <span>{item.file.webkitRelativePath||item.file.name} · {Math.ceil(item.file.size/1000)} KB</span>
  <input aria-label={'Table name for '+item.file.name} value={item.name} maxLength={63} disabled={busy||item.rows!==undefined}

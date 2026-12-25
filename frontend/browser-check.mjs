@@ -16,10 +16,10 @@ try{
  await page.getByLabel('Password').fill('temporary-testing')
  await click('Create workspace')
  await visible('Bring your first dataset into the workspace')
- await click('Import CSV files')
- await visible('Drop CSV files here')
+ await click('Import data files')
+ await visible('Drop data files here')
  const csv=(name,text)=>({name,mimeType:'text/csv',buffer:Buffer.from(text)})
- await page.locator('input[accept=".csv"]').setInputFiles([
+ await page.locator('input[accept^=".csv"]').setInputFiles([
    csv('orders.csv','id,price\n001,9\n002,100\n003,\n'),
    csv('items.csv','id,qty\n001,2\n002,1\n')])
  await click('Import & process 2 files')
@@ -49,7 +49,7 @@ try{
    products:'product_id,product_category_name\np,books',
    order_reviews:'order_id,review_score\na,4'
  }
- await page.locator('input[accept=".csv"]').setInputFiles(
+ await page.locator('input[accept^=".csv"]').setInputFiles(
    Object.entries(sources).map(([name,data])=>csv('olist_'+name+'_dataset.csv',data+'\n')))
  await click('Import & process 5 files')
  await visible('What stands out in olist_processed')
@@ -125,9 +125,9 @@ try{
  await page.setViewportSize({width:390,height:844})
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
  await click('Import data')
- await visible('Drop CSV files here')
+ await visible('Drop data files here')
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
- await page.locator('input[accept=".csv"]').setInputFiles([
+ await page.locator('input[accept^=".csv"]').setInputFiles([
   csv('periods.csv','order_id,order_item_id,customer_unique_id,month,total_value,product_id,product_category_name,customer_state\na,1,u,2025-01,10,p,books,SP\nb,1,u,2026-01,30,p,books,SP\nc,1,u,2026-02,50,p,books,SP\n'),
   csv('forecast.csv','order_id,order_item_id,customer_unique_id,month,total_value,product_id,product_category_name,customer_state\n'+
    Array.from({length:20},(_,i)=>[i+1,1,'u','2025-'+String(Math.floor(i/2)+1).padStart(2,'0'),i>=18?200:50,'p','books','SP'].join(',')).join('\n'))])
@@ -184,6 +184,13 @@ try{
  await visible('book-a')
  await click('Import & process table')
  await visible('What stands out in inventory')
+ await click('Import data')
+ await page.locator('input[accept^=".csv"]').setInputFiles([process.argv[4],process.argv[5]])
+ await page.locator('input[accept^=".csv"]').setInputFiles([csv('clients.json','[{"name":"Sam"}]')])
+ await click('Import & process 3 files')
+ await visible('What stands out in stock')
+ await visible('payments')
+ await visible('clients')
  await click('Sign out · sandbox')
  await visible('Welcome back')
  assert.deepEqual(errors,[])

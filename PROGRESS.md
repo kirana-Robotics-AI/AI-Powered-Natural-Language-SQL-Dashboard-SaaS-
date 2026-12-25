@@ -51,3 +51,4 @@ Forecasts use trailing three-month averages and rolling evaluation through the s
 Database snapshots - SQLite file and allowlisted PostgreSQL and MySQL endpoints. See LOCAL.md for configuration.
 
 Connection manager - account-specific MySQL and PostgreSQL profiles, optional encrypted password storage, custom public endpoints, approved private endpoints and recent activity. See LOCAL.md.
+Multi-file and folder import supports CSV, XLSX, XLS, JSON arrays, JSON Lines and Parquet. First worksheet only with cached formula values. Flat records, 500 MB uploaded and normalized, XLSX expanded archive up to 500 MB.

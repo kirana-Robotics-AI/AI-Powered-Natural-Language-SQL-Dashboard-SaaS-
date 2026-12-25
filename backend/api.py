@@ -199,7 +199,8 @@ async def upload(table: str, request: Request, account=Depends(user)):
                 if size>FILE_BYTES:
                     raise HTTPException(413,"Maximum file size is 500 MB.")
                 await run_in_threadpool(output.write,part)
-        return await run_in_threadpool(ingest,db,schema,account[0],table,path)
+        from .formats import import_file
+        return await run_in_threadpool(import_file,db,schema,account[0],table,path,request.query_params.get("format","csv"))
 
 
 @app.post("/api/process")

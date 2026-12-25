@@ -55,3 +55,4 @@ Forecast - 22 backend tests passed and one skipped. Edge and production build pa
 Database imports - build and Edge SQLite workflow passed. 25 backend tests passed, one skipped. PostgreSQL and MySQL setup tested with mocks only.
 
 Connection manager - 29 backend tests passed, 1 skipped. Production build and Edge workflow passed. Tested profile access, encryption, deletion, history, host checks and mocked drivers. No live external database login.
+File formats - 30 passed, one skipped. Edge imported XLSX, JSON and Parquet together. API covered JSON Lines, value checks and malformed files. Legacy XLS valid workbook not tested.
