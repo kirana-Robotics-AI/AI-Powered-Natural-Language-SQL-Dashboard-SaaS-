@@ -116,3 +116,20 @@ private and use it immediately in the reset form.
 ```powershell
 .api-env\Scripts\python.exe -m backend.recovery
 ```
+
+## Email recovery
+
+Set these environment variables for the FastAPI process before starting it.
+The app reads process environment variables directly. Keep credentials out of Git.
+
+- STUDIO_SMTP_HOST is the SMTP hostname.
+- STUDIO_SMTP_PORT defaults to 587 with STARTTLS. Use 465 for implicit TLS.
+- STUDIO_SMTP_USER and STUDIO_SMTP_PASSWORD are the mail provider SMTP credentials.
+- STUDIO_SMTP_FROM is the authorized sender email address.
+
+Restart the backend after configuration. Sign in, select Recovery email, enter
+the address and current password, then verify the code received by email.
+On Forgot password, enter the username and choose Email me a reset code.
+Paste it into Recovery code. Codes expire in 15 minutes. Requests for the
+same account and purpose are limited to one per minute. A successful reset
+revokes all sessions and also invalidates saved recovery codes.

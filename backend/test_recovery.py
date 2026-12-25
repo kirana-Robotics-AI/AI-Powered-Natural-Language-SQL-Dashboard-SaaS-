@@ -22,3 +22,31 @@ def test_recovery(tmp_path,monkeypatch):
         assert reset(code).status_code==400
         assert first.post("/api/auth/login",json=old).status_code==401
         assert first.post("/api/auth/login",json=new).is_success
+
+
+def test_email_flow(tmp_path,monkeypatch):
+    from . import mail_recovery
+    monkeypatch.setattr(api,"data",tmp_path)
+    monkeypatch.setattr(mail_recovery,"configured",lambda:True)
+    mail=[]
+    monkeypatch.setattr(mail_recovery,"deliver",lambda *args:mail.append(args))
+    with TestClient(api.app,headers={"X-Studio":"1"}) as client:
+        old=dict(username="alice",password="initial-test-password")
+        assert client.post("/api/auth/register",json=old).is_success
+        def post(path,**data):
+            return client.post("/api/recovery/"+path,json=data)
+        address="user@example.org"
+        assert post("enroll",email=address,password="wrong").status_code==400
+        assert post("enroll",email=address,password=old["password"]).is_success
+        assert post("request",username="alice").json()==post("request",username="unknown").json()
+        assert len(mail)==1
+        new=dict(username="alice",password="another-password")
+        assert post("reset",code=mail[0][2],**new).status_code==400
+        assert post("verify",code=mail[0][2]).json()["email"]==address
+        client.post("/api/logout")
+        assert post("request",username="alice").is_success
+        assert post("request",username="alice").is_success
+        assert len(mail)==2 and mail[1][:2]==(address,"reset")
+        assert post("reset",code=mail[1][2],**new).is_success
+        assert post("reset",code=mail[1][2],**new).status_code==400
+        assert client.post("/api/auth/login",json=new).is_success

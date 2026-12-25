@@ -19,6 +19,9 @@ def issue(db,owner):
 
 
 def install(app,user,db,hasher,Account):
+    from .mail_recovery import install_email, setup
+    install_email(app,user,db,hasher)
+
     class Reset(Account):
         code: SecretStr
 
@@ -31,15 +34,21 @@ def install(app,user,db,hasher,Account):
         digest=hashlib.sha256(body.code.get_secret_value().strip().encode()).hexdigest()
         with closing(db()) as c,c:
             c.execute("CREATE TABLE IF NOT EXISTS recovery(owner TEXT PRIMARY KEY, digest TEXT, expires INTEGER)")
+            setup(c)
             c.execute("BEGIN IMMEDIATE")
             row=c.execute("""SELECT owner FROM recovery JOIN users ON users.id=recovery.owner
                 WHERE users.name=? AND digest=? AND expires>?""",
                 (body.username.lower(),digest,time.time())).fetchone()
             if not row:
+                row=c.execute("""SELECT owner FROM mail_codes JOIN users ON users.id=mail_codes.owner
+                    WHERE users.name=? AND digest=? AND purpose='reset' AND issued>?""",
+                    (body.username.lower(),digest,time.time()-900)).fetchone()
+            if not row:
                 raise HTTPException(400,"Invalid username or recovery code, or the code expired.")
             owner=row[0]
             c.execute("UPDATE users SET hash=? WHERE id=?",(hasher.hash(body.password.get_secret_value()),owner))
             c.execute("DELETE FROM recovery WHERE owner=?",(owner,))
+            c.execute("DELETE FROM mail_codes WHERE owner=?",(owner,))
             c.execute("DELETE FROM sessions WHERE owner=?",(owner,))
         response.delete_cookie("studio")
         return {"reset":True}

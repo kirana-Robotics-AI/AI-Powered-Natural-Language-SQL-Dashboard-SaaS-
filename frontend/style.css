@@ -20,3 +20,4 @@
 .recoveryDialog::backdrop{background:#10253699}
 .recoveryDialog code{display:block;padding:14px;background:#edf4f6;overflow-wrap:anywhere;user-select:all;margin-bottom:16px}
 .workspace .recoveryDialog button{background:#126553;text-align:center;color:white}
+.mailDialog form,.mailDialog label{display:grid;gap:8px;margin-bottom:12px}.mailDialog input{min-width:0;width:100%}.mailDialog p{overflow-wrap:anywhere;color:#284355}

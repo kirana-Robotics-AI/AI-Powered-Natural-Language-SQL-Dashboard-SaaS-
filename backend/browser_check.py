@@ -17,6 +17,10 @@ def main():
     os.environ["STUDIO_DB_SERVERS"] = "localhost:3306"
     with tempfile.TemporaryDirectory() as tmp, socket.socket() as sock:
         api.data = Path(tmp)
+        from . import mail_recovery
+        mailbox = api.data / "mailbox.txt"
+        mail_recovery.configured = lambda: True
+        mail_recovery.deliver = lambda address,purpose,code: mailbox.write_text(code)
         import sqlite3
         import openpyxl
         import duckdb
@@ -42,7 +46,7 @@ def main():
                     break
                 time.sleep(.05)
             assert server.started
-            subprocess.run(["node","browser-check.mjs",str(sock.getsockname()[1]), str(fixture),str(api.data/"stock.xlsx"),str(api.data/"payments.parquet")],
+            subprocess.run(["node","browser-check.mjs",str(sock.getsockname()[1]), str(fixture),str(api.data/"stock.xlsx"),str(api.data/"payments.parquet"),str(mailbox)],
                            cwd=api.root/"frontend", check=True, timeout=90)
         finally:
             server.should_exit=True

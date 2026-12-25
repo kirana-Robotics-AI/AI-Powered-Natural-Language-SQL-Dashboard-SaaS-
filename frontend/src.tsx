@@ -1,3 +1,4 @@
+import {RecoveryEmail} from './RecoveryEmail'
 import {Sources} from './Sources'
 import {collect,validate} from './imports'
 import {Analytics} from './Analytics'
@@ -46,12 +47,19 @@ function App(){
  <h1>Reset password</h1>
  <p>Enter your one-time code. Resetting signs you out on every device.</p>
  <label>Username<input name="username" autoComplete="username" required/></label>
+ <button type="button" className="plain" disabled={busy} onClick={e=>{
+  const username=new FormData(e.currentTarget.form!).get('username')
+  if(!username){warn('Enter your username first.');return}
+  notify('')
+  void run(async()=>{await api('recovery/request',{username});notify('If this account has a verified email, check your inbox for a code. It expires in 15 minutes.')})
+ }}>Email me a reset code</button>
+ {notice&&<p role="status">{notice}</p>}
  <label>Recovery code<input name="code" autoComplete="one-time-code" required/></label>
  <label>New password<input name="password" type="password" autoComplete="new-password" required minLength={10} maxLength={128} placeholder="At least 10 characters"/></label>
  <label>Confirm password<input name="confirm" type="password" autoComplete="new-password" required minLength={10} maxLength={128}/></label>
  <button disabled={busy}>Reset password</button>
  <details><summary>No recovery code?</summary><p>If signed in elsewhere, select Recovery code in the sidebar. Otherwise ask the local server owner to run the recovery command in LOCAL.md.</p></details>
- <button type="button" className="plain" disabled={busy} onClick={()=>{recover(false);warn('')}}>Back to sign in</button>
+ <button type="button" className="plain" disabled={busy} onClick={()=>{recover(false);notify('');warn('')}}>Back to sign in</button>
  </form>:<form key="login" onSubmit={e=>{e.preventDefault();const values=Object.fromEntries(new FormData(e.currentTarget));void run(async()=>{await api('auth/'+(register?'register':'login'),values);notify('');await refresh()})}}>
  {notice&&<p role="status">{notice}</p>}
  <h1>{register?'Create account':'Welcome back'}</h1>
@@ -206,6 +214,7 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  </div>)}
  <small><History/> THIS SESSION</small>
  {history.map(text=><button disabled={busy} key={text} onClick={()=>{if(!needsBuild){go('SQL editor');change(text)}}}>{text}</button>)}
+ <RecoveryEmail api={api}/>
  <button disabled={busy} onClick={()=>{if(window.confirm('Create a recovery code? This replaces any previous code.'))void run(async()=>saveCode((await api('recovery/code',{})).code))}}>Recovery code</button>
  {code&&<dialog className="recoveryDialog" ref={node=>{if(node&&!node.open)node.showModal()}} onClose={()=>saveCode('')}>
  <h2>Save your recovery code</h2><p>Store this code privately. It works once within 90 days and replaces your previous code.</p>
