@@ -13,7 +13,7 @@ def test_formats(tmp_path,monkeypatch):
     with duckdb.connect() as d:
         d.execute("COPY (SELECT '001' AS sku,7 AS qty) TO ? (FORMAT PARQUET)",[str(tmp_path/"demo.parquet")])
     with TestClient(api.app,headers={"X-Studio":"1"}) as client:
-        assert client.post("/api/auth/register",json=dict(username="tester",password="test-only-pass")).is_success
+        assert client.post("/api/auth/register",json=dict(email="account@example.org",username="tester",password="test-only-pass")).is_success
         for kind,body in [("xlsx",(tmp_path/"demo.xlsx").read_bytes()),("parquet",(tmp_path/"demo.parquet").read_bytes()),
                           ("json",b'[{"sku":"001","qty":7},{"sku":"002","extra":"abc"}]'),
                           ("jsonl",b'{"sku":"001","qty":7}\n{"qty":4}')]:

@@ -37,7 +37,7 @@ def test_500mb(tmp_path, monkeypatch):
             assert server.started
             url = f"http://127.0.0.1:{sock.getsockname()[1]}"
             with httpx.Client(base_url=url, headers={"x-studio":"1"}, timeout=240, trust_env=False) as client:
-                client.post("/api/auth/register", json={"username":"benchmark","password":"local-only-test"}).raise_for_status()
+                client.post("/api/auth/register", json={"email":"account@example.org","username":"benchmark","password":"local-only-test"}).raise_for_status()
                 start = time.monotonic()
                 response = client.post("/api/import/big", content=stream(), headers={"content-length":"500000000"})
                 assert response.json() == 500000, response.text

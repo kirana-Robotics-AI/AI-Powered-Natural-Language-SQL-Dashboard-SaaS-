@@ -147,3 +147,4 @@ connection profiles and local workspace files. It leaves external sources,
 exports and independent backups alone. This local implementation uses a
 single backend process. If file cleanup is pending, close applications
 holding the workspace files and restart the backend to retry cleanup.
+New accounts require an email and matching passwords in the registration form. Email verification can be completed at signup or later under Recovery email. Pending addresses cannot be used for recovery. Existing accounts can still sign in using their username and password.

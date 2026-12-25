@@ -6,7 +6,7 @@ def test_analysis(tmp_path,monkeypatch):
     monkeypatch.setattr(api,"data",tmp_path)
     with TestClient(api.app,headers={"x-studio":"1"}) as client:
         def register(name):
-            assert client.post("/api/auth/register",json=dict(username=name,password="local-testing")).is_success
+            assert client.post("/api/auth/register",json=dict(email="account@example.org",username=name,password="local-testing")).is_success
         register("first")
         brief=dict(name="Shop",industry="Retail",metric="Revenue",target=10,objective="Growth",questions="Where?")
         assert client.post("/api/projects",json=brief).is_success
@@ -60,7 +60,7 @@ def test_profile_types(tmp_path, monkeypatch):
     assert describe("code",["not numeric"],"Integer")["warning"]
     monkeypatch.setattr(api,"data",tmp_path)
     with TestClient(api.app,headers={"x-studio":"1"}) as client:
-        client.post("/api/auth/register",json={"username":"types","password":"local-testing"})
+        client.post("/api/auth/register",json={"email":"account@example.org","username":"types","password":"local-testing"})
         client.post("/api/import/items",content="qty,id\n4,001\n6,002")
         assert client.post("/api/types/items",json={"column":"qty","kind":"Identifier"}).is_success
         token=client.get("/api/workspace").json()["revision"]
@@ -75,7 +75,7 @@ def test_profile_cache_isolation(tmp_path,monkeypatch):
     monkeypatch.setattr(api,"data",tmp_path)
     with TestClient(api.app,headers={"x-studio":"1"}) as client:
         def register(name):
-            client.post("/api/auth/register",json={"username":name,"password":"local-testing"}).raise_for_status()
+            client.post("/api/auth/register",json={"email":"account@example.org","username":name,"password":"local-testing"}).raise_for_status()
         def check(values):
             client.post("/api/import/orders",content="qty\n"+values).raise_for_status()
             first=client.get("/api/profile/orders").json()

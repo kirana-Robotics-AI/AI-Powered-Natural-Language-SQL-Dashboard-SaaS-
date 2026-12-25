@@ -56,16 +56,25 @@ class Account(BaseModel):
     password: SecretStr = Field(min_length=10, max_length=128)
 
 
+class LoginDetails(Account):
+    email: str = ""
+
+
 @app.post("/api/auth/{mode}")
-def authenticate(mode: str, account: Account, response: Response):
+def authenticate(mode: str, account: LoginDetails, response: Response):
     name = account.username.lower()
     password = account.password.get_secret_value()
     with closing(db()) as c, c:
         c.execute("CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,name TEXT UNIQUE,hash TEXT)")
         c.execute("CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,owner TEXT,expiry REAL)")
         if mode == "register":
+            from .mail_recovery import validate_address, setup
+            address=validate_address(account.email)
+            setup(c)
+            owner=secrets.token_hex(16)
             try:
-                c.execute("INSERT INTO users VALUES(?,?,?)", (secrets.token_hex(16), name, hasher.hash(password)))
+                c.execute("INSERT INTO users VALUES(?,?,?)", (owner, name, hasher.hash(password)))
+                c.execute("INSERT INTO signup_email VALUES(?,?)",(owner,address))
             except sqlite3.IntegrityError:
                 raise HTTPException(409, "Choose another username.")
         elif mode != "login":

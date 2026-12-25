@@ -8,7 +8,7 @@ def test_recovery(tmp_path,monkeypatch):
     with TestClient(api.app,headers=headers) as first, TestClient(api.app,headers=headers) as other:
         old=dict(username="alice",password="initial-test-password")
         assert first.post("/api/recovery/code").status_code==401
-        assert first.post("/api/auth/register",json=old).is_success
+        assert first.post("/api/auth/register",json={**old,"email":"account@example.org"}).is_success
         assert other.post("/api/auth/login",json=old).is_success
         issue=lambda:first.post("/api/recovery/code").json()["code"]
         expired=issue()
@@ -32,7 +32,7 @@ def test_email_flow(tmp_path,monkeypatch):
     monkeypatch.setattr(mail_recovery,"deliver",lambda *args:mail.append(args))
     with TestClient(api.app,headers={"X-Studio":"1"}) as client:
         old=dict(username="alice",password="initial-test-password")
-        assert client.post("/api/auth/register",json=old).is_success
+        assert client.post("/api/auth/register",json={**old,"email":"account@example.org"}).is_success
         def post(path,**data):
             return client.post("/api/recovery/"+path,json=data)
         address="user@example.org"
@@ -50,3 +50,17 @@ def test_email_flow(tmp_path,monkeypatch):
         assert post("reset",code=mail[1][2],**new).is_success
         assert post("reset",code=mail[1][2],**new).status_code==400
         assert client.post("/api/auth/login",json=new).is_success
+
+
+def test_signup_email(tmp_path,monkeypatch):
+    monkeypatch.setattr(api,"data",tmp_path)
+    monkeypatch.delenv("STUDIO_SMTP_HOST",raising=False)
+    with TestClient(api.app,headers={"X-Studio":"1"}) as client:
+        credentials=dict(username="signup",password="temporary-testing")
+        for address in ["","invalid","test@.com","a@bad..com"]:
+            assert client.post("/api/auth/register",json=dict(**credentials,email=address)).status_code==400
+        address="new@example.org"
+        assert client.post("/api/auth/register",json=dict(**credentials,email=address)).is_success
+        assert client.get("/api/recovery/email").json()==dict(email="",pending=address,configured=False)
+        client.post("/api/logout")
+        assert client.post("/api/auth/login",json=credentials).is_success

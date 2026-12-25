@@ -21,7 +21,7 @@ def test_profile_access(tmp_path, monkeypatch):
     monkeypatch.setattr(sources,"source",fake)
     with TestClient(api.app,headers={"X-Studio":"1"}) as client:
         def auth(mode,username):
-            assert client.post("/api/auth/"+mode,json={"username":username,"password":"test-login-only"}).is_success
+            assert client.post("/api/auth/"+mode,json={"email":"account@example.org","username":username,"password":"test-login-only"}).is_success
         assert client.get("/api/connections").status_code==401
         auth("register","first")
         form=dict(kind="MySQL",server="localhost:3306",label="Shop",database="shop",login="reader",

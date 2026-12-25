@@ -24,7 +24,7 @@ def test_snapshot(tmp_path, monkeypatch):
             return client.post("/api/source",data=dict(kind="SQLite",**fields),
                                files={"upload":("snapshot.db",file)})
         def register(name):
-            assert client.post("/api/auth/register",json=dict(username=name,password="test-only-pass")).is_success
+            assert client.post("/api/auth/register",json=dict(email="account@example.org",username=name,password="test-only-pass")).is_success
         assert send().status_code == 401
         register("first")
         assert send(b"bad").status_code == 400

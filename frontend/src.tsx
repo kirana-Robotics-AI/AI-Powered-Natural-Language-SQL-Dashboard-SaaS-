@@ -27,6 +27,7 @@ function App(){
   try{await task()}catch(e){warn((e as Error).message)}finally{wait(false)}
  }
  const [forgot,recover]=useState(false),[notice,notify]=useState('')
+ const [signup,step]=useState(''),[sent,delivered]=useState(false)
  const refresh=async()=>set(await api('workspace'))
  useEffect(()=>{void run(refresh)},[])
  return <>{error&&<button className="error" onClick={()=>warn('')}>{error} ×</button>}
@@ -36,7 +37,18 @@ function App(){
  <p>Explore datasets, write SQL and visualize results in one place.</p>
  <div className="preview">{[26,40,34,57,51,70,64,84,75,96,89,115].map(n=><i key={n} style={{height:n}}/>)}</div></div>
  <footer>Query Studio &nbsp; / &nbsp; Local edition</footer></section>
- {forgot?<form key="reset" onSubmit={e=>{
+ {signup?<form key="verify" onSubmit={e=>{
+  e.preventDefault()
+  const code=new FormData(e.currentTarget).get('code')
+  void run(async()=>{await api('recovery/verify',{code});step('');await refresh()})
+ }}>
+ <h1>{sent?'Verify your email':'Account created'}</h1>
+ <p>{signup}</p>
+ {sent&&<><label>Verification code<input required name="code" autoComplete="one-time-code"/></label>
+ <button disabled={busy}>Verify email</button></>}
+ <p>Only verified addresses can receive password reset codes. You can finish setup from Recovery email in the sidebar.</p>
+ <button type="button" className="plain" disabled={busy} onClick={()=>void run(async()=>{step('');await refresh()})}>Continue to workspace</button>
+ </form>:forgot?<form key="reset" onSubmit={e=>{
   e.preventDefault()
   const values=Object.fromEntries(new FormData(e.currentTarget))
   if(values.password!==values.confirm){warn('Passwords do not match.');return}
@@ -61,12 +73,29 @@ function App(){
  <button disabled={busy}>Reset password</button>
  <details><summary>No recovery code?</summary><p>If signed in elsewhere, select Recovery code in the sidebar. Otherwise ask the local server owner to run the recovery command in LOCAL.md.</p></details>
  <button type="button" className="plain" disabled={busy} onClick={()=>{recover(false);notify('');warn('')}}>Back to sign in</button>
- </form>:<form key="login" onSubmit={e=>{e.preventDefault();const values=Object.fromEntries(new FormData(e.currentTarget));void run(async()=>{await api('auth/'+(register?'register':'login'),values);notify('');await refresh()})}}>
+ </form>:<form key={register?'signup':'login'} onSubmit={e=>{
+  e.preventDefault()
+  const values=Object.fromEntries(new FormData(e.currentTarget))
+  if(register&&values.password!==values.confirm){warn('Passwords do not match.');return}
+  void run(async()=>{
+   const {username,password,email}=values
+   await api('auth/'+(register?'register':'login'),{username,password,email})
+   notify('')
+   if(!register){await refresh();return}
+   mode(false);delivered(false)
+   try{
+    await api('recovery/enroll',{email,password})
+    delivered(true);step('Enter the code sent to '+email+'. It expires in 15 minutes.')
+   }catch(e){step('Your email is unverified. '+(e as Error).message)}
+  })
+ }}>
  {notice&&<p role="status">{notice}</p>}
  <h1>{register?'Create account':'Welcome back'}</h1>
  <p>{register?'Start with an empty private workspace.':'Sign in to your analytics workspace.'}</p>
  <label>Username<input name="username" required pattern="[A-Za-z0-9_\-]{3,32}" placeholder="Your username" autoComplete="username"/></label>
+ {register&&<label>Email address<input name="email" type="email" required maxLength={254} placeholder="you@example.com" autoComplete="email"/></label>}
  <label>Password<input name="password" type="password" required minLength={10} maxLength={128} placeholder="At least 10 characters" autoComplete={register?'new-password':'current-password'}/></label>
+ {register&&<label>Confirm password<input name="confirm" type="password" required minLength={10} maxLength={128} autoComplete="new-password" placeholder="Repeat your password"/></label>}
  <button disabled={busy}>{register?'Create workspace':'Sign in'} <ArrowRight/></button>
  {!register&&<button type="button" className="plain" disabled={busy} onClick={()=>{recover(true);notify('');warn('')}}>Forgot password?</button>}
  <button type="button" className="plain" onClick={()=>{notify('');mode(!register);warn('')}}>{register?'Already registered? Sign in':'New here? Create an account'}</button>

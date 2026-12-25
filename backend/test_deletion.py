@@ -9,7 +9,7 @@ def test_delete_scope(tmp_path,monkeypatch):
     with TestClient(api.app,headers=headers) as a, TestClient(api.app,headers=headers) as b:
         creds=dict(username="one",password="temporary-test-password")
         for client,name in ((a,"one"),(b,"two")):
-            assert client.post("/api/auth/register",json={**creds,"username":name}).is_success
+            assert client.post("/api/auth/register",json={"email":"account@example.org",**creds,"username":name}).is_success
             assert client.post("/api/import/orders",content="id,qty\n1,2").is_success
             assert client.post("/api/recovery/code").is_success
         with closing(api.db()) as c:
@@ -27,7 +27,7 @@ def test_delete_scope(tmp_path,monkeypatch):
         with closing(api.db()) as c:
             for table in ("sessions","recovery","deletion_attempts"):
                 assert not c.execute(f"SELECT 1 FROM {table} WHERE owner=?",(owner,)).fetchone()
-        assert a.post("/api/auth/register",json=creds).is_success
+        assert a.post("/api/auth/register",json={**creds,"email":"account@example.org"}).is_success
         assert not a.get("/api/workspace").json()["tables"]
 
 
@@ -39,7 +39,7 @@ def test_verified_deletion(tmp_path,monkeypatch):
     headers={"X-Studio":"1"}
     with TestClient(api.app,headers=headers) as a, TestClient(api.app,headers=headers) as b:
         creds=dict(username="demo",password="temporary-test-password")
-        assert a.post("/api/auth/register",json=creds).is_success
+        assert a.post("/api/auth/register",json={**creds,"email":"account@example.org"}).is_success
         assert b.post("/api/auth/login",json=creds).is_success
         body=dict(password=creds["password"],confirmation="DELETE demo")
         assert a.post("/api/recovery/enroll",json={**body,"email":"example@example.com"}).is_success
@@ -55,7 +55,7 @@ def test_verified_deletion(tmp_path,monkeypatch):
 def test_attempt_limit(tmp_path,monkeypatch):
     monkeypatch.setattr(api,"data",tmp_path)
     with TestClient(api.app,headers={"X-Studio":"1"}) as client:
-        assert client.post("/api/auth/register",json=dict(username="demo",password="temporary-test-password")).is_success
+        assert client.post("/api/auth/register",json=dict(email="account@example.org",username="demo",password="temporary-test-password")).is_success
         for expected in [400]*5+[429]:
             assert client.post("/api/account/delete",json=dict(password="wrong",confirmation="DELETE demo")).status_code==expected
         assert client.get("/api/workspace").is_success
@@ -65,7 +65,7 @@ def test_pending_cleanup(tmp_path,monkeypatch):
     monkeypatch.setattr(api,"data",tmp_path)
     with TestClient(api.app,headers={"X-Studio":"1"}) as client:
         creds=dict(username="case",password="temporary-test-password")
-        client.post("/api/auth/register",json=creds)
+        client.post("/api/auth/register",json={**creds,"email":"account@example.org"})
         client.get("/api/workspace")
         with closing(api.db()) as c:
             owner=c.execute("SELECT id FROM users").fetchone()[0]

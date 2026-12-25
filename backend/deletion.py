@@ -103,7 +103,7 @@ def install(app,user,db,hasher):
                                  (owner,digest,time.time()-900)).fetchone():
                     raise HTTPException(400,"Invalid or expired account deletion code.")
             tables={row[0] for row in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-            for table in ("sessions","connections","connection_events","recovery","verified_email","mail_codes","deletion_attempts"):
+            for table in ("sessions","connections","connection_events","recovery","verified_email","signup_email","mail_codes","deletion_attempts"):
                 if table in tables:
                     c.execute(f"DELETE FROM {table} WHERE owner=?",(owner,))
             c.execute("DELETE FROM users WHERE id=?",(owner,))

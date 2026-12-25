@@ -27,7 +27,16 @@ class RequestCode(BaseModel):
     username: str
 
 
+def validate_address(value):
+    address=value.strip()
+    if (len(address)>254 or ".." in address or address.startswith(".") or ".@" in address
+            or not re.fullmatch(r"[A-Za-z0-9._%+-]{1,64}@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}",address)):
+        raise HTTPException(400,"Enter a valid email address.")
+    return address
+
+
 def setup(c):
+    c.execute("CREATE TABLE IF NOT EXISTS signup_email(owner TEXT PRIMARY KEY, address TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS verified_email(owner TEXT PRIMARY KEY, address TEXT)")
     c.execute("""CREATE TABLE IF NOT EXISTS mail_codes(
         owner TEXT, purpose TEXT, address TEXT, digest TEXT, issued INTEGER, PRIMARY KEY(owner,purpose))""")
@@ -84,13 +93,12 @@ def install_email(app,user,db,hasher):
         with closing(db()) as c:
             setup(c)
             row=c.execute("SELECT address FROM verified_email WHERE owner=?",(account[0],)).fetchone()
-            return dict(email=row[0] if row else "",configured=configured())
+            pending=c.execute("SELECT address FROM signup_email WHERE owner=?",(account[0],)).fetchone()
+            return dict(pending=pending[0] if pending else "",email=row[0] if row else "",configured=configured())
 
     @app.post("/api/recovery/enroll")
     def enroll(body:Enrollment,account=Depends(user)):
-        address=body.email.strip()
-        if not re.fullmatch(r"[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]+\.[A-Za-z]{2,63}",address) or len(address)>254:
-            raise HTTPException(400,"Enter a valid email address.")
+        address=validate_address(body.email)
         if not configured():
             raise HTTPException(503,"Email delivery is not configured. See LOCAL.md.")
         with closing(db()) as c:
@@ -113,6 +121,7 @@ def install_email(app,user,db,hasher):
             if not row:
                 raise HTTPException(400,"Invalid or expired verification code.")
             c.execute("INSERT OR REPLACE INTO verified_email VALUES(?,?)",(account[0],row[0]))
+            c.execute("DELETE FROM signup_email WHERE owner=?",(account[0],))
             c.execute("DELETE FROM mail_codes WHERE owner=?",(account[0],))
             return {"email":row[0]}
 

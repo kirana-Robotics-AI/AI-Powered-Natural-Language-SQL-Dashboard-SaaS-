@@ -7,7 +7,7 @@ def test_workspace(tmp_path, monkeypatch):
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     with TestClient(api.app, headers={"x-studio":"1"}) as client:
         def auth(mode, name):
-            return client.post("/api/auth/"+mode, json={"username":name,"password":"local-test-only"})
+            return client.post("/api/auth/"+mode, json={"email":"account@example.org","username":name,"password":"local-test-only"})
         def query(sql):
             return client.post("/api/query", json={"text":sql})
         assert client.get("/api/workspace").status_code == 401
@@ -35,7 +35,7 @@ def test_workspace(tmp_path, monkeypatch):
 def test_multiple_csv_imports(tmp_path, monkeypatch):
     monkeypatch.setattr(api, "data", tmp_path)
     with TestClient(api.app, headers={"x-studio": "1"}) as client:
-        assert client.post("/api/auth/register", json={
+        assert client.post("/api/auth/register", json={"email":"account@example.org",
             "username": "batch", "password": "local-test-only"
         }).is_success
         files = [
@@ -76,7 +76,7 @@ def test_old_sample_is_archived(tmp_path, monkeypatch):
 def test_streaming(tmp_path, monkeypatch):
     monkeypatch.setattr(api,"data",tmp_path)
     with TestClient(api.app,headers={"x-studio":"1"}) as client:
-        client.post("/api/auth/register",json={"username":"large","password":"test-only-123"})
+        client.post("/api/auth/register",json={"email":"account@example.org","username":"large","password":"test-only-123"})
         body="category,qty,notes\n"+("a,3,"+"x"*100+"\n")*25000
         assert client.post("/api/import/big",content=body).json()==25000
         profile=client.get("/api/profile/big").json()
@@ -92,7 +92,7 @@ def test_dataset_removal(tmp_path, monkeypatch):
     monkeypatch.setattr(api, "data", tmp_path)
     with TestClient(api.app, headers={"x-studio":"1"}) as client:
         def register(name):
-            assert client.post("/api/auth/register", json={"username":name,"password":"temporary-test"}).is_success
+            assert client.post("/api/auth/register", json={"email":"account@example.org","username":name,"password":"temporary-test"}).is_success
         def workspace():
             return client.get("/api/workspace").json()
         def upload(name):
@@ -126,7 +126,7 @@ def test_dataset_removal(tmp_path, monkeypatch):
 def test_catalog(tmp_path, monkeypatch):
     monkeypatch.setattr(api,"data",tmp_path)
     with TestClient(api.app,headers={"x-studio":"1"}) as client:
-        client.post("/api/auth/register",json={"username":"catalog","password":"local-testing"})
+        client.post("/api/auth/register",json={"email":"account@example.org","username":"catalog","password":"local-testing"})
         content="id,city\n001,Paris\n002,London\n"
         assert client.post("/api/import/raw",content=content).is_success
         assert client.post("/api/prepare/raw",json={"field":"city","op":"lower","output":"clean"}).is_success
@@ -144,7 +144,7 @@ def test_catalog(tmp_path, monkeypatch):
         assert step["source"]=="orders" and step["rule"]["output"]=="cities"
         assert client.get("/api/datasets/orders/csv").text.splitlines()==content.splitlines()
         assert client.post("/api/query",json={"text":"SELECT id FROM orders LIMIT 1"}).json()["rows"]==[["001"]]
-        client.post("/api/auth/register",json={"username":"other","password":"local-testing"})
+        client.post("/api/auth/register",json={"email":"account@example.org","username":"other","password":"local-testing"})
         assert client.get("/api/datasets/orders/csv").status_code==404
         assert client.get("/api/datasets").json()["items"]==[]
 
@@ -152,7 +152,7 @@ def test_catalog(tmp_path, monkeypatch):
 def test_sql_numeric_filters(tmp_path,monkeypatch):
     monkeypatch.setattr(api,"data",tmp_path)
     with TestClient(api.app,headers={"x-studio":"1"}) as client:
-        client.post("/api/auth/register",json={"username":"numbers","password":"temporary-pass"}).raise_for_status()
+        client.post("/api/auth/register",json={"email":"account@example.org","username":"numbers","password":"temporary-pass"}).raise_for_status()
         client.post("/api/import/orders",content="id,price\n001,9\n002,100\n003,\n").raise_for_status()
         def rows(text):
             return client.post("/api/query",json={"text":text}).raise_for_status().json()["rows"]
@@ -167,7 +167,7 @@ def test_olist_questions(tmp_path,monkeypatch):
     monkeypatch.setattr(api,"data",tmp_path)
     monkeypatch.delenv("OPENAI_API_KEY",raising=False)
     with TestClient(api.app,headers={"x-studio":"1"}) as client:
-        client.post("/api/auth/register",json={"username":"shop","password":"testing-local"}).raise_for_status()
+        client.post("/api/auth/register",json={"email":"account@example.org","username":"shop","password":"testing-local"}).raise_for_status()
         def upload(name,body):
             client.post("/api/import/"+name,content=body).raise_for_status()
         upload("olist_order_items_dataset","order_id,price,freight_value\na,10,1\na,20,2\nb,30,3")
@@ -189,7 +189,7 @@ def test_processing_gate(tmp_path, monkeypatch):
     from .processing import REQUIRED
     monkeypatch.setattr(api,"data",tmp_path)
     with TestClient(api.app,headers={"x-studio":"1"}) as client:
-        client.post("/api/auth/register",json={"username":"process","password":"testing-local"}).raise_for_status()
+        client.post("/api/auth/register",json={"email":"account@example.org","username":"process","password":"testing-local"}).raise_for_status()
         values=dict(order_purchase_timestamp="2026-02-05",price="12",freight_value="3",review_score="4")
         for name,fields in REQUIRED.items():
             cols=fields.split()
@@ -209,7 +209,7 @@ def test_processing_gate(tmp_path, monkeypatch):
 def test_charts(tmp_path,monkeypatch):
     monkeypatch.setattr(api,"data",tmp_path)
     with TestClient(api.app,headers={"x-studio":"1"}) as client:
-        client.post("/api/auth/register",json={"username":"charts","password":"testing-local"}).raise_for_status()
+        client.post("/api/auth/register",json={"email":"account@example.org","username":"charts","password":"testing-local"}).raise_for_status()
         client.post("/api/import/points",content="city,qty,cost\na,1,2\na,3,5\nb,-1,5\nc,,4").raise_for_status()
         def chart(kind,**kwargs):
             body=dict(kind=kind,x="city",y="qty",method="Sum")
