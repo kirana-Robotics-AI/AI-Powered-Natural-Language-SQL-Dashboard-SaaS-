@@ -1,3 +1,4 @@
+import {DeleteAccount} from './DeleteAccount'
 import {RecoveryEmail} from './RecoveryEmail'
 import {Sources} from './Sources'
 import {collect,validate} from './imports'
@@ -29,7 +30,7 @@ function App(){
  const refresh=async()=>set(await api('workspace'))
  useEffect(()=>{void run(refresh)},[])
  return <>{error&&<button className="error" onClick={()=>warn('')}>{error} ×</button>}
- {space?<Studio {...{space,run,refresh,busy}}/>:
+ {space?<Studio deleted={async message=>{warn("");notify(message);mode(false);set(null)}} {...{space,run,refresh,busy}}/>:
  <main className="login"><section><Brand/><div><small>ANALYTICS WORKSPACE</small>
  <h1>Ask better questions.<br/><em>See the numbers.</em></h1>
  <p>Explore datasets, write SQL and visualize results in one place.</p>
@@ -72,7 +73,7 @@ function App(){
  </form>}</main>}</>
 }
 
-function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=>Promise<void>,refresh:()=>Promise<void>,busy:boolean}){
+function Studio({space,run,refresh,busy,deleted}:{deleted:(message:string)=>Promise<void>,space:Space,run:(f:()=>Promise<void>)=>Promise<void>,refresh:()=>Promise<void>,busy:boolean}){
  const [code,saveCode]=useState('')
  const [sql,edit]=useState(''),[question,ask]=useState(''),[result,show]=useState<Result>(),[chart,plot]=useState(true),[history,save]=useState<string[]>([])
  const [panel,navigate]=useState('Dashboard')
@@ -219,6 +220,7 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  {code&&<dialog className="recoveryDialog" ref={node=>{if(node&&!node.open)node.showModal()}} onClose={()=>saveCode('')}>
  <h2>Save your recovery code</h2><p>Store this code privately. It works once within 90 days and replaces your previous code.</p>
  <code>{code}</code><button onClick={()=>saveCode('')}>Done</button></dialog>}
+ <DeleteAccount name={space.name} api={api} done={deleted}/>
  <button className="logout" disabled={busy} onClick={()=>run(async()=>{await api('logout',{});await refresh()})}><LogOut/> Sign out · {space.name}</button></aside>
  <article><div className="trail"><small>WORKSPACE &nbsp; / &nbsp; {panel.toUpperCase()}</small><span>{datasets.length} / {space.capacity} datasets</span></div>
  <h1>{panel}</h1>

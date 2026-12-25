@@ -11,7 +11,8 @@ import re
 import secrets
 import sqlite3
 import time
-from contextlib import closing
+from contextlib import closing, asynccontextmanager
+from . import deletion
 from pathlib import Path
 
 from argon2 import PasswordHasher
@@ -22,7 +23,13 @@ from pydantic import BaseModel, Field, SecretStr
 
 root = Path(__file__).resolve().parents[1]
 data = root / ".local-data"
-app = FastAPI(title="Query Studio")
+
+@asynccontextmanager
+async def lifespan(app):
+    deletion.retry_cleanup(db)
+    yield
+
+app = FastAPI(title="Query Studio",lifespan=lifespan)
 hasher = PasswordHasher()
 
 
@@ -71,12 +78,27 @@ def authenticate(mode: str, account: Account, response: Response):
             raise HTTPException(401, "Invalid credentials.")
         token = secrets.token_urlsafe(32)
         c.execute("DELETE FROM sessions WHERE expiry <= ?", (time.time(),))
+        if not c.execute("SELECT 1 FROM users WHERE id=? AND hash=?",row).fetchone():
+            raise HTTPException(401,"Sign in again.")
         c.execute("INSERT INTO sessions VALUES(?,?,?)", (digest(token), row[0], time.time()+28800))
         response.set_cookie("studio", token, httponly=True, samesite="strict", max_age=28800)
     return name
 
 
 def user(request: Request):
+    with deletion.gate:
+        account = session_account(request)
+        deletion.active[account[0]] += 1
+    try:
+        yield account
+    finally:
+        with deletion.gate:
+            deletion.active[account[0]] -= 1
+            if not deletion.active[account[0]]:
+                del deletion.active[account[0]]
+
+
+def session_account(request: Request):
     token = request.cookies.get("studio")
     if token:
         with closing(db()) as c:
@@ -282,6 +304,7 @@ def query(q: Query, c=Depends(workspace)):
 
 
 from .catalog import register_catalog
+deletion.install(app,user,db,hasher)
 from .recovery import install as install_recovery
 install_recovery(app,user,db,hasher,Account)
 from .sources import install_sources

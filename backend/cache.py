@@ -14,9 +14,20 @@ def snapshot(c):
 
 
 class Cache:
+    instances = []
+
+    @classmethod
+    def forget(cls,path):
+        for cache in cls.instances:
+            with cache.lock:
+                for key in list(cache.entries):
+                    if key[0] == path or (isinstance(key[0],tuple) and key[0][0] == path):
+                        del cache.entries[key]
+
     def __init__(self):
         self.entries = OrderedDict()
         self.lock = Lock()
+        self.instances.append(self)
 
     def get(self, key):
         with self.lock:

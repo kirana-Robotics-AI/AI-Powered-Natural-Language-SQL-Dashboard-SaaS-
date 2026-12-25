@@ -133,3 +133,17 @@ On Forgot password, enter the username and choose Email me a reset code.
 Paste it into Recovery code. Codes expire in 15 minutes. Requests for the
 same account and purpose are limited to one per minute. A successful reset
 revokes all sessions and also invalidates saved recovery codes.
+
+## Account deletion
+
+Select Delete account in the sidebar. Enter the current password and type
+DELETE followed by a space and your exact displayed username. A verified
+email also requires a separate deletion code valid for 15 minutes. Working
+SMTP is required for these accounts. Code requests and deletion checks share
+a limit of five password checks in 15 minutes.
+
+Deletion ends all sessions and removes account metadata, recovery secrets,
+connection profiles and local workspace files. It leaves external sources,
+exports and independent backups alone. This local implementation uses a
+single backend process. If file cleanup is pending, close applications
+holding the workspace files and restart the backend to retry cleanup.

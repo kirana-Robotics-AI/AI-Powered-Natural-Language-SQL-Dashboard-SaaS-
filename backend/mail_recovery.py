@@ -41,7 +41,7 @@ def deliver(address,purpose,code):
     message=EmailMessage()
     message["From"]=os.environ["STUDIO_SMTP_FROM"]
     message["To"]=address
-    action="verify your recovery email" if purpose=="verify" else "reset your password"
+    action={"verify":"verify your recovery email","reset":"reset your password","delete":"permanently delete your account"}[purpose]
     message["Subject"]="Query Studio - "+action
     message.set_content(f"Use this code to {action} within 15 minutes:\n\n{code}\n\nDo not share this code. If you did not request it, ignore this message.")
     host=os.environ["STUDIO_SMTP_HOST"]
@@ -65,7 +65,7 @@ def send_code(db,owner,address,purpose):
         if purpose=="reset" and not c.execute("SELECT 1 FROM verified_email WHERE owner=? AND address=?",(owner,address)).fetchone():
             return
         if c.execute("SELECT 1 FROM mail_codes WHERE owner=? AND purpose=? AND issued>?",(owner,purpose,now-60)).fetchone():
-            if purpose=="verify":
+            if purpose!="reset":
                 raise HTTPException(429,"Wait one minute before requesting another code.")
             return
         c.execute("INSERT OR REPLACE INTO mail_codes VALUES(?,?,?,?,?)",(owner,purpose,address,digest,now))
@@ -74,7 +74,7 @@ def send_code(db,owner,address,purpose):
     except Exception:
         with closing(db()) as c,c:
             c.execute("DELETE FROM mail_codes WHERE digest=?",(digest,))
-        if purpose=="verify":
+        if purpose!="reset":
             raise HTTPException(503,"Email delivery failed. Check the server mail configuration.") from None
 
 
