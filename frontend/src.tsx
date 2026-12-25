@@ -24,6 +24,7 @@ function App(){
   wait(true);warn('')
   try{await task()}catch(e){warn((e as Error).message)}finally{wait(false)}
  }
+ const [forgot,recover]=useState(false),[notice,notify]=useState('')
  const refresh=async()=>set(await api('workspace'))
  useEffect(()=>{void run(refresh)},[])
  return <>{error&&<button className="error" onClick={()=>warn('')}>{error} ×</button>}
@@ -33,17 +34,38 @@ function App(){
  <p>Explore datasets, write SQL and visualize results in one place.</p>
  <div className="preview">{[26,40,34,57,51,70,64,84,75,96,89,115].map(n=><i key={n} style={{height:n}}/>)}</div></div>
  <footer>Query Studio &nbsp; / &nbsp; Local edition</footer></section>
- <form onSubmit={e=>{e.preventDefault();const values=Object.fromEntries(new FormData(e.currentTarget));void run(async()=>{await api('auth/'+(register?'register':'login'),values);await refresh()})}}>
+ {forgot?<form key="reset" onSubmit={e=>{
+  e.preventDefault()
+  const values=Object.fromEntries(new FormData(e.currentTarget))
+  if(values.password!==values.confirm){warn('Passwords do not match.');return}
+  void run(async()=>{
+   await api('recovery/reset',{username:values.username,code:values.code,password:values.password})
+   recover(false);notify('Password reset. Sign in with your new password.')
+  })
+ }}>
+ <h1>Reset password</h1>
+ <p>Enter your one-time code. Resetting signs you out on every device.</p>
+ <label>Username<input name="username" autoComplete="username" required/></label>
+ <label>Recovery code<input name="code" autoComplete="one-time-code" required/></label>
+ <label>New password<input name="password" type="password" autoComplete="new-password" required minLength={10} maxLength={128} placeholder="At least 10 characters"/></label>
+ <label>Confirm password<input name="confirm" type="password" autoComplete="new-password" required minLength={10} maxLength={128}/></label>
+ <button disabled={busy}>Reset password</button>
+ <details><summary>No recovery code?</summary><p>If signed in elsewhere, select Recovery code in the sidebar. Otherwise ask the local server owner to run the recovery command in LOCAL.md.</p></details>
+ <button type="button" className="plain" disabled={busy} onClick={()=>{recover(false);warn('')}}>Back to sign in</button>
+ </form>:<form key="login" onSubmit={e=>{e.preventDefault();const values=Object.fromEntries(new FormData(e.currentTarget));void run(async()=>{await api('auth/'+(register?'register':'login'),values);notify('');await refresh()})}}>
+ {notice&&<p role="status">{notice}</p>}
  <h1>{register?'Create account':'Welcome back'}</h1>
  <p>{register?'Start with an empty private workspace.':'Sign in to your analytics workspace.'}</p>
  <label>Username<input name="username" required pattern="[A-Za-z0-9_\-]{3,32}" placeholder="Your username" autoComplete="username"/></label>
  <label>Password<input name="password" type="password" required minLength={10} maxLength={128} placeholder="At least 10 characters" autoComplete={register?'new-password':'current-password'}/></label>
  <button disabled={busy}>{register?'Create workspace':'Sign in'} <ArrowRight/></button>
- <button type="button" className="plain" onClick={()=>{mode(!register);warn('')}}>{register?'Already registered? Sign in':'New here? Create an account'}</button>
- </form></main>}</>
+ {!register&&<button type="button" className="plain" disabled={busy} onClick={()=>{recover(true);notify('');warn('')}}>Forgot password?</button>}
+ <button type="button" className="plain" onClick={()=>{notify('');mode(!register);warn('')}}>{register?'Already registered? Sign in':'New here? Create an account'}</button>
+ </form>}</main>}</>
 }
 
 function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=>Promise<void>,refresh:()=>Promise<void>,busy:boolean}){
+ const [code,saveCode]=useState('')
  const [sql,edit]=useState(''),[question,ask]=useState(''),[result,show]=useState<Result>(),[chart,plot]=useState(true),[history,save]=useState<string[]>([])
  const [panel,navigate]=useState('Dashboard')
  const analysis=panel==='Analytics'
@@ -184,6 +206,10 @@ function Studio({space,run,refresh,busy}:{space:Space,run:(f:()=>Promise<void>)=
  </div>)}
  <small><History/> THIS SESSION</small>
  {history.map(text=><button disabled={busy} key={text} onClick={()=>{if(!needsBuild){go('SQL editor');change(text)}}}>{text}</button>)}
+ <button disabled={busy} onClick={()=>{if(window.confirm('Create a recovery code? This replaces any previous code.'))void run(async()=>saveCode((await api('recovery/code',{})).code))}}>Recovery code</button>
+ {code&&<dialog className="recoveryDialog" ref={node=>{if(node&&!node.open)node.showModal()}} onClose={()=>saveCode('')}>
+ <h2>Save your recovery code</h2><p>Store this code privately. It works once within 90 days and replaces your previous code.</p>
+ <code>{code}</code><button onClick={()=>saveCode('')}>Done</button></dialog>}
  <button className="logout" disabled={busy} onClick={()=>run(async()=>{await api('logout',{});await refresh()})}><LogOut/> Sign out · {space.name}</button></aside>
  <article><div className="trail"><small>WORKSPACE &nbsp; / &nbsp; {panel.toUpperCase()}</small><span>{datasets.length} / {space.capacity} datasets</span></div>
  <h1>{panel}</h1>

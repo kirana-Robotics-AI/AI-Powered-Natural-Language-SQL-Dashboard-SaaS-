@@ -282,6 +282,8 @@ def query(q: Query, c=Depends(workspace)):
 
 
 from .catalog import register_catalog
+from .recovery import install as install_recovery
+install_recovery(app,user,db,hasher,Account)
 from .sources import install_sources
 install_sources(app,user,db,schema)
 from .business import install_business

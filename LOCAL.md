@@ -100,3 +100,19 @@ five rows and 200 characters per value. Discovery and preview are separate
 connections, so content can change before import.
 
 For local MySQL only, when STUDIO_DB_SERVERS is unset, the app accepts localhost:3306 if .local-data/mysql-server.txt contains that exact address. Remove that file to disable the local fallback. Keep this machine-specific file out of deployment packages.
+
+## Password recovery
+
+While signed in, choose Recovery code in the sidebar and store the displayed
+code privately. Creating a code invalidates the previous code. Each code
+expires after 90 days and works once. Use Forgot password? on the sign-in
+screen. Resetting revokes existing sessions and keeps workspace data.
+
+If already locked out without a code, the trusted machine owner can run this
+from the repository root against the local installation after verifying
+account ownership. Enter the username when prompted. Keep the printed code
+private and use it immediately in the reset form.
+
+```powershell
+.api-env\Scripts\python.exe -m backend.recovery
+```

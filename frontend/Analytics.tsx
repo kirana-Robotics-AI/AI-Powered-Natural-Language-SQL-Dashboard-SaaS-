@@ -10,7 +10,7 @@ type Props={api:(path:string,body?:object)=>Promise<any>,tables:Record<string,st
 const fmt=(x:number)=>x.toLocaleString(undefined,{maximumFractionDigits:5})
 const choices=(items:string[])=>items.map(x=><option key={x}>{x}</option>)
 function Sample({data}:{data:Report}){
- return <div className="scroll"><table><thead><tr>{data.columns.map(x=><th key={x.name}>{x.name}</th>)}</tr></thead>
+ return <div className="scroll sourceGrid" role="region" aria-label="Source rows" tabIndex={0}><table><thead><tr>{data.columns.map(x=><th key={x.name}>{x.name}</th>)}</tr></thead>
  <tbody>{data.sample.map((r,i)=><tr key={i}>{r.map((v,j)=><td key={j}>{String(v??'')||'—'}</td>)}</tr>)}</tbody></table></div>
 }
 export function Analytics({api,tables,refresh,initialSource}:Props & {initialSource:string}){
